@@ -1,4 +1,14 @@
 {
   "files": [],
-  "references": [{ "path": "packages/shared" }, { "path": "packages/test-kit" }]
+  "references": [
+    {
+      "path": "packages/model"
+    },
+    {
+      "path": "packages/shared"
+    },
+    {
+      "path": "packages/test-kit"
+    }
+  ]
 }

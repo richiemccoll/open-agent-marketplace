@@ -27,6 +27,7 @@ Learning-focused reference implementation of an open agent marketplace. Planning
 | One package's tests | `pnpm --filter @oam/<name> test` (e.g. `@oam/test-kit`) |
 | One test file | `pnpm vitest run <path>` |
 | Remove build output | `pnpm clean` |
+| Scaffold a new package | `pnpm new:package <name>` |
 | Local stack (from TASK-160) | `pnpm stack:up` / `pnpm stack:down` |
 
 CI (`.github/workflows/ci.yml`) runs `pnpm install --frozen-lockfile && pnpm check` on every push to `main` and every PR.
@@ -40,10 +41,24 @@ CI (`.github/workflows/ci.yml`) runs `pnpm install --frozen-lockfile && pnpm che
 
 ## Adding a package
 
-1. `packages/<name>/package.json`: name `@oam/<name>`, `"type": "module"`, `exports` with `source` → `./src/index.ts`, `types` → `./dist/index.d.ts`, `default` → `./dist/index.js`; script `"test": "vitest run --root ../.. packages/<name>/"`.
-2. `packages/<name>/tsconfig.json` extends `../../tsconfig.base.json` with `rootDir: src`, `outDir: dist`, and `references` to the workspace packages it imports.
-3. Add it to the root `tsconfig.json` `references`.
-4. Depend on other packages with `"@oam/<dep>": "workspace:*"`.
+```sh
+pnpm new:package <name>     # e.g. model → packages/model as @oam/model
+pnpm install                # link it into the workspace
+pnpm check
+```
+
+`scripts/new-package.ts` creates:
+
+- `package.json`: name `@oam/<name>`, ESM, `exports` with `source` → `./src/index.ts`, `types`/`default` → `./dist/`, and a `test` script so `pnpm --filter @oam/<name> test` works.
+- `tsconfig.json` extending `../../tsconfig.base.json` (`rootDir: src`, `outDir: dist`).
+- `src/index.ts` plus a smoke test.
+- An entry in the root `tsconfig.json` `references`.
+
+Then, by hand:
+
+- Runtime deps: `pnpm --filter @oam/<name> add <dep>` (`-D` for dev deps).
+- Another workspace package: add `"@oam/<dep>": "workspace:*"` to `dependencies`, **and** `{ "path": "../<dep>" }` to the package's `tsconfig.json` `references`, then `pnpm install`.
+- Tests outside `src/` (like `packages/test-kit/test/`): set `rootDir: "."`, add `test` to `include`, and point `exports` at `./dist/src/...`.
 
 ## Conventions
 

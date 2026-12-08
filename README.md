@@ -10,4 +10,5 @@ Requires Node 24 (`nvm use` reads `.nvmrc`) and pnpm 10 (`corepack enable` picks
 pnpm install   # install all workspace packages
 pnpm check     # typecheck (tsc --build) + lint (Biome) + test (Vitest)
 pnpm --filter @oam/shared test   # test one package
+pnpm new:package <name>          # scaffold packages/<name> as @oam/<name> (see AGENTS.md)
 ```
