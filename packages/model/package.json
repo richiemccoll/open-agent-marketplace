@@ -11,6 +11,10 @@
     }
   },
   "scripts": {
-    "test": "vitest run --root ../.. packages/model/"
+    "test": "vitest run --root ../.. packages/model/",
+    "openresponses:sync": "sh scripts/sync-open-responses.sh"
+  },
+  "devDependencies": {
+    "@oam/test-kit": "workspace:*"
   }
 }

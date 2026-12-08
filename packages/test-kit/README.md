@@ -26,6 +26,12 @@ Use undici's own `fetch`/`request` (the `undici` package), not Node's global `fe
 
 Vendored protocol schemas live in `schemas/<protocol>/<version>/`. Each folder has a `SOURCE.md` (see [schemas/README.md](schemas/README.md)). For a file path, `validateAgainst` first registers every other `*.json` in the same folder, so `$ref`s between them resolve offline.
 
+To validate against one schema inside a larger document (e.g. an OpenAPI file), add a JSON Pointer fragment:
+
+```ts
+await validateAgainst("schemas/open-responses/2026-04-24/openapi.json#/components/schemas/ResponseResource", payload);
+```
+
 ## Commands
 
 ```sh

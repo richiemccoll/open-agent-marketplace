@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { assertValid, validateAgainst } from "../src/index.js";
 
 const orderSchema = fileURLToPath(new URL("./schemas/demo-order/v1/order.json", import.meta.url));
+const openapi = fileURLToPath(new URL("./schemas/demo-openapi/v1/openapi.json", import.meta.url));
 const invalidFixture = JSON.parse(readFileSync(new URL("./fixtures/invalid-order.json", import.meta.url), "utf8"));
 
 describe("validateAgainst (Ajv, draft 2020-12)", () => {
@@ -29,6 +30,13 @@ describe("validateAgainst (Ajv, draft 2020-12)", () => {
       "/items/1/price",
       "/items/2/sku",
     ]);
+  });
+
+  it("validates against one schema inside an OpenAPI document via a JSON Pointer fragment", async () => {
+    const order = `${openapi}#/components/schemas/Order`;
+    expect(await validateAgainst(order, { id: "o1", total: { amount: 100 } })).toEqual({ valid: true, issues: [] });
+    const result = await validateAgainst(order, { id: "o1", total: { amount: "100" } });
+    expect(result.issues.map((i) => i.pointer)).toEqual(["/total/amount"]);
   });
 
   it("assertValid throws a message listing pointer: reason per line", async () => {

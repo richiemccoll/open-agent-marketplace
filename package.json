@@ -3,9 +3,6 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.24.0",
-  "engines": {
-    "node": ">=24"
-  },
   "scripts": {
     "typecheck": "tsc --build",
     "lint": "biome check .",
@@ -20,5 +17,12 @@
     "@types/node": "^24.19.4",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^24.11.0",
+      "onFail": "download"
+    }
   }
 }

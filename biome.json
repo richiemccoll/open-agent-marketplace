@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/schemas", "!**/fixtures", "!**/*.md"]
+    "includes": ["**", "!**/schemas", "!**/fixtures", "!**/*.md", "!**/*.gen.ts"]
   },
   "formatter": {
     "enabled": true,

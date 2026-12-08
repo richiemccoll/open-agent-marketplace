@@ -1,1 +1,1 @@
-export const packageName = "@oam/model";
+export * from "./items.js";

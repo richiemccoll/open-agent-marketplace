@@ -1,0 +1,22 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Demo (test-kit's own tests only)", "version": "v1" },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Order": {
+        "type": "object",
+        "required": ["id", "total"],
+        "properties": {
+          "id": { "type": "string" },
+          "total": { "$ref": "#/components/schemas/Money" }
+        }
+      },
+      "Money": {
+        "type": "object",
+        "required": ["amount"],
+        "properties": { "amount": { "type": "integer" } }
+      }
+    }
+  }
+}

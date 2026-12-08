@@ -1,0 +1,40 @@
+{
+  "id": "resp_failed_001",
+  "object": "response",
+  "created_at": 1765195200,
+  "completed_at": null,
+  "status": "failed",
+  "incomplete_details": null,
+  "model": "scripted-model-1",
+  "previous_response_id": null,
+  "instructions": null,
+  "output": [],
+  "error": {
+    "code": "server_error",
+    "message": "The model backend timed out."
+  },
+  "tools": [],
+  "tool_choice": "auto",
+  "truncation": "disabled",
+  "parallel_tool_calls": true,
+  "text": {
+    "format": {
+      "type": "text"
+    }
+  },
+  "top_p": 1,
+  "presence_penalty": 0,
+  "frequency_penalty": 0,
+  "top_logprobs": 0,
+  "temperature": 1,
+  "reasoning": null,
+  "usage": null,
+  "max_output_tokens": null,
+  "max_tool_calls": null,
+  "store": false,
+  "background": false,
+  "service_tier": "default",
+  "metadata": {},
+  "safety_identifier": null,
+  "prompt_cache_key": null
+}

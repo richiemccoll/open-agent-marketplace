@@ -11,9 +11,10 @@ Learning-focused reference implementation of an open agent marketplace. Planning
 
 ## Setup
 
-- Node 24 LTS: `nvm use` (reads `.nvmrc`).
-- pnpm 10: `corepack enable` (version pinned in root `package.json` → `packageManager`).
-- `pnpm install`
+- pnpm 10.14+ (pinned in root `package.json` → `packageManager`; `corepack enable` picks it up).
+- `pnpm install`. Node 24 is pinned with `devEngines.runtime`: pnpm downloads it and runs every script on it, whatever `node -v` says in your shell. `nvm use` (reads `.nvmrc`) is only needed to run `node` directly.
+- Use pnpm, not npm: npm rejects the repo's `devEngines` when your shell is on another Node.
+- Generated files (`*.gen.ts`) are excluded from Biome. Regenerate them, never edit them. Open Responses types: `pnpm --filter @oam/model openresponses:sync`. It runs openapi-typescript via `pnpm dlx` with TS 5, because the tool needs the compiler API and TS 7 doesn't ship one (ADR-0001 decision 14).
 
 ## Commands
 

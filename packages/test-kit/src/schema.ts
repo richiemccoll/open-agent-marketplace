@@ -28,6 +28,9 @@ const compiled = new Map<string, Promise<ValidateFunction>>();
  * Validates `payload` against a JSON Schema (draft 2020-12) given as a file path, `file:` URL
  * or `http(s):` URL. For local files, every other `*.json` schema in the same directory is
  * registered first, so `$ref`s between vendored schemas resolve offline.
+ *
+ * Add a JSON Pointer fragment to validate against one schema inside a larger document, e.g. an
+ * OpenAPI file: `schemas/open-responses/2026-04-24/openapi.json#/components/schemas/ResponseResource`.
  */
 export async function validateAgainst(schemaUrlOrPath: string | URL, payload: unknown): Promise<ValidationResult> {
   const validate = await getValidator(schemaUrlOrPath);
@@ -60,9 +63,16 @@ function getValidator(schemaUrlOrPath: string | URL): Promise<ValidateFunction> 
 }
 
 async function compile(url: URL): Promise<ValidateFunction> {
-  if (url.protocol === "file:") registerSiblings(fileURLToPath(url));
-  const schema = await loadSchema(url.href);
-  const id = typeof schema.$id === "string" ? schema.$id : url.href;
+  const documentUrl = new URL(url.href);
+  documentUrl.hash = "";
+  if (documentUrl.protocol === "file:") registerSiblings(fileURLToPath(documentUrl));
+  const schema = await loadSchema(documentUrl.href);
+  const id = typeof schema.$id === "string" ? schema.$id : documentUrl.href;
+  if (url.hash) {
+    // Register the whole document so the fragment and its internal `#/...` refs resolve.
+    if (!ajv.getSchema(id)) ajv.addSchema({ ...schema, $id: id }, id);
+    return ajv.compileAsync({ $ref: `${id}${url.hash}` });
+  }
   const existing = ajv.getSchema(id);
   if (existing) return existing;
   return ajv.compileAsync({ ...schema, $id: id });
@@ -98,7 +108,11 @@ function readJson(path: string): Schema {
 function toUrl(schemaUrlOrPath: string | URL): URL {
   if (schemaUrlOrPath instanceof URL) return schemaUrlOrPath;
   if (/^(https?|file):/.test(schemaUrlOrPath)) return new URL(schemaUrlOrPath);
-  return pathToFileURL(resolve(schemaUrlOrPath));
+  // pathToFileURL would percent-encode "#", so split the fragment off first.
+  const [path = "", fragment] = schemaUrlOrPath.split("#", 2);
+  const url = pathToFileURL(resolve(path));
+  if (fragment !== undefined) url.hash = fragment;
+  return url;
 }
 
 function toIssue(error: ErrorObject): SchemaIssue {
