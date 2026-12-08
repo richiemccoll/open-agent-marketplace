@@ -1,0 +1,10 @@
+{
+  "id": "ord_123",
+  "createdAt": "yesterday",
+  "items": [
+    { "sku": "espresso", "price": 250 },
+    { "sku": "cornetto", "price": 1.5 },
+    { "price": 100 }
+  ],
+  "coupon": "FREE"
+}

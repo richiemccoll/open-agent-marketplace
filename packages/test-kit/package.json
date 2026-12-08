@@ -1,0 +1,25 @@
+{
+  "name": "@oam/test-kit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "test": "vitest run --root ../.. packages/test-kit/",
+    "demo:invalid": "tsc --build && node dist/test/demo-invalid.js"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "undici": "^8.14.1"
+  },
+  "devDependencies": {
+    "fastify": "^5.12.8"
+  }
+}

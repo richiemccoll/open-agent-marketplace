@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.test/schemas/demo-order/v1/money.json",
+  "$defs": {
+    "lineItem": {
+      "type": "object",
+      "required": ["sku", "price"],
+      "properties": {
+        "sku": { "type": "string" },
+        "price": { "type": "integer", "minimum": 0, "description": "Integer minor units" }
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.test/schemas/demo-order/v1/order.json",
+  "title": "Demo order (test-kit's own tests only)",
+  "type": "object",
+  "required": ["id", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "money.json#/$defs/lineItem" } }
+  }
+}

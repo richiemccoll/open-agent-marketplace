@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Internal planning docs (backlog, ADRs, architecture, protocol notes): local only
+internal/
