@@ -1,0 +1,14 @@
+# TASK-011 demonstration: call a fake tool twice, then answer.
+# Turn 3 branches on the last tool output.
+model: scripted-model-1
+turns:
+  - function_calls:
+      - name: get_price
+        arguments: { sku: espresso }
+  - function_calls:
+      - name: check_stock
+        arguments: { sku: espresso, store: nicosia }
+  - match:
+      - when: { last_tool_output_contains: "out of stock" }
+        text: "Sorry, espresso is out of stock in Nicosia."
+      - text: "Espresso costs €3.00 and is in stock in Nicosia."

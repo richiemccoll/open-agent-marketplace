@@ -1,0 +1,33 @@
+import type { StreamEvent } from "./items.js";
+import type { components } from "./open-responses.gen.js";
+
+/** The body of `POST /responses`. Every provider accepts this shape and translates it if needed. */
+export type ModelRequest = components["schemas"]["CreateResponseBody"];
+
+export interface ModelProvider {
+  /**
+   * Streams the model's response as Open Responses events. Failures surface as a rejected
+   * `next()` carrying a `ModelProviderError`, never as a synchronous throw.
+   */
+  stream(request: ModelRequest): AsyncIterable<StreamEvent>;
+}
+
+export type ModelProviderErrorKind =
+  | "rate_limited" // HTTP 429
+  | "server_error" // HTTP 5xx
+  | "malformed_event" // the stream sent something that isn't a valid event
+  | "script_exhausted" // scripted provider: stream() called after the last turn
+  | "script_no_match"; // scripted provider: no `match` branch applied
+
+export class ModelProviderError extends Error {
+  readonly kind: ModelProviderErrorKind;
+  /** The HTTP status, for HTTP failures. */
+  readonly status?: number;
+
+  constructor(kind: ModelProviderErrorKind, message: string, options: { status?: number; cause?: unknown } = {}) {
+    super(message, { cause: options.cause });
+    this.name = "ModelProviderError";
+    this.kind = kind;
+    if (options.status !== undefined) this.status = options.status;
+  }
+}
