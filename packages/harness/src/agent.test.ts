@@ -8,11 +8,11 @@ import {
   type ModelRequest,
   type Script,
 } from "@oam/model";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type AgentResult, type HarnessEvent, runAgent } from "./agent.js";
 import { createToolRegistry, type Tool } from "./tools.js";
 
-// TASK-012 step 12.4: see internal/docs/backlog/E02-agent-harness/TASK-012.md → Breakdown.
+// TASK-012 steps 12.4–12.6: see internal/docs/backlog/E02-agent-harness/TASK-012.md → Breakdown.
 
 const twoToolsYaml = fileURLToPath(new URL("../../model/test/fixtures/scripts/two-tools.yaml", import.meta.url));
 
@@ -263,5 +263,93 @@ describe("runAgent: provider errors", () => {
 
     await expect(run).rejects.toBeInstanceOf(ModelProviderError);
     await expect(run).rejects.toMatchObject({ kind: "server_error", status: 500 });
+  });
+});
+
+// ── 12.5 Invalid arguments (acceptance criterion 2) ─────────────────────────
+
+describe("runAgent: invalid tool arguments", () => {
+  it("sends the validation error back to the model and keeps going", async () => {
+    const execute = vi.fn();
+    const tools = createToolRegistry([
+      {
+        name: "get_price",
+        description: "Look up a price.",
+        parameters: { type: "object", properties: { sku: { type: "string" } }, required: ["sku"] },
+        execute,
+      },
+    ]);
+    const provider = recording(
+      createScriptedProvider({
+        turns: [
+          { function_calls: [{ name: "get_price", arguments: { item: "espresso" } }] },
+          {
+            match: [
+              { when: { last_tool_output_contains: "required property 'sku'" }, text: "I need a SKU." },
+              { text: "Unexpected." },
+            ],
+          },
+        ],
+      }),
+    );
+
+    const result = resultOf(await collect(runAgent({ provider, tools, input: "Price?" })));
+
+    expect(execute).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ status: "completed", text: "I need a SKU.", steps: 2 });
+    expect(provider.requests[1]?.input).toContainEqual(
+      expect.objectContaining({
+        type: "function_call_output",
+        output: JSON.stringify({ error: "Invalid arguments: (root) must have required property 'sku'" }),
+      }),
+    );
+  });
+});
+
+// ── 12.6 Timeouts and cancellation ──────────────────────────────────────────
+
+describe("runAgent: tool timeouts", () => {
+  it("passes toolTimeoutMs to every tool call", async () => {
+    const tools = createToolRegistry([tool("get_price", () => new Promise(() => {}))]);
+    const provider = recording(createScriptedProvider({ turns: [callTurn("get_price"), { text: "Too slow." }] }));
+
+    const result = resultOf(await collect(runAgent({ provider, tools, input: "Price?", toolTimeoutMs: 20 })));
+
+    expect(result).toMatchObject({ status: "completed", text: "Too slow." });
+    expect(provider.requests[1]?.input).toContainEqual(
+      expect.objectContaining({ output: JSON.stringify({ error: "Tool get_price timed out after 20 ms" }) }),
+    );
+  });
+});
+
+describe("runAgent: cancellation", () => {
+  it("rejects with the signal's reason before calling the model when already aborted", async () => {
+    const reason = new Error("cancelled by user");
+    const provider = recording(createScriptedProvider({ turns: [{ text: "Hello!" }] }));
+
+    await expect(
+      collect(runAgent({ provider, tools: shopTools, input: "Hi", signal: AbortSignal.abort(reason) })),
+    ).rejects.toBe(reason);
+    expect(provider.requests).toHaveLength(0);
+  });
+
+  it("stops after the current step's tools when aborted mid-run, and tells the tools", async () => {
+    const reason = new Error("cancelled by user");
+    const controller = new AbortController();
+    let toolSignal: AbortSignal | undefined;
+    const tools = createToolRegistry([
+      tool("get_price", (_args, ctx) => {
+        toolSignal = ctx.signal;
+        setTimeout(() => controller.abort(reason), 10);
+        return new Promise(() => {});
+      }),
+    ]);
+    const provider = recording(createScriptedProvider({ turns: [callTurn("get_price"), { text: "Never sent." }] }));
+
+    await expect(collect(runAgent({ provider, tools, input: "Price?", signal: controller.signal }))).rejects.toBe(
+      reason,
+    );
+    expect(toolSignal?.aborted).toBe(true);
+    expect(provider.requests).toHaveLength(1);
   });
 });

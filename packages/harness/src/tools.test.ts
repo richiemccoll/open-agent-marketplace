@@ -47,6 +47,28 @@ describe("createToolRegistry", () => {
   it("allows an empty registry", () => {
     expect(createToolRegistry([]).toOpenResponsesTools()).toEqual([]);
   });
+
+  it("rejects a tool whose parameters schema can't be compiled (12.5)", () => {
+    expect(() => createToolRegistry([tool("get_price", { parameters: { type: "not-a-type" } })])).toThrow(
+      ToolDefinitionError,
+    );
+  });
+});
+
+describe("validateArguments (12.5)", () => {
+  const registry = createToolRegistry([tool("get_price")]);
+
+  it("returns no messages for valid arguments", () => {
+    expect(registry.validateArguments("get_price", { sku: "espresso" })).toEqual([]);
+  });
+
+  it("returns Ajv's messages for invalid arguments", () => {
+    expect(registry.validateArguments("get_price", { sku: 42 })).toEqual(["/sku must be string"]);
+  });
+
+  it("throws for a tool that isn't registered", () => {
+    expect(() => registry.validateArguments("missing", {})).toThrow("Unknown tool: missing");
+  });
 });
 
 describe("toOpenResponsesTools", () => {

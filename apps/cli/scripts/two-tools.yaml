@@ -1,0 +1,14 @@
+# TASK-012 demonstration: pnpm oam chat --script apps/cli/scripts/two-tools.yaml
+# Calls get_time, then calculator, then answers. The last turn branches on the calculator output.
+model: scripted-model-1
+turns:
+  - function_calls:
+      - name: get_time
+        arguments: { timezone: Europe/Nicosia }
+  - function_calls:
+      - name: calculator
+        arguments: { operation: multiply, a: 3, b: 4 }
+  - match:
+      - when: { last_tool_output_contains: '"result":12' }
+        text: "I checked the clock in Nicosia, and 3 × 4 = 12."
+      - text: "The calculator gave an unexpected answer."

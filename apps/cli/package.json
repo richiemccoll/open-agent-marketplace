@@ -1,0 +1,20 @@
+{
+  "name": "@oam/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/main.ts",
+      "types": "./dist/main.d.ts",
+      "default": "./dist/main.js"
+    }
+  },
+  "scripts": {
+    "test": "vitest run --root ../.. apps/cli/"
+  },
+  "dependencies": {
+    "@oam/harness": "workspace:*",
+    "@oam/model": "workspace:*"
+  }
+}

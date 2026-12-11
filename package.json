@@ -10,7 +10,8 @@
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
     "clean": "tsc --build --clean",
-    "new:package": "node scripts/new-package.ts"
+    "new:package": "node scripts/new-package.ts",
+    "oam": "tsc --build apps/cli && node apps/cli/dist/bin.js"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

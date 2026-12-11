@@ -1,23 +1,68 @@
 import type { FunctionCallItem, InputItem } from "@oam/model";
-import type { ToolRegistry } from "./tools.js";
+import type { Tool, ToolRegistry } from "./tools.js";
 
 export type FunctionCallOutput = Extract<InputItem, { type: "function_call_output" }>;
 
+export interface RunToolOptions {
+  /** Used when the tool has no `timeoutMs` of its own. Default 30 s. */
+  timeoutMs?: number;
+  /** Cancels the call; the tool's `ctx.signal` aborts too. */
+  signal?: AbortSignal;
+}
+
+export const DEFAULT_TOOL_TIMEOUT_MS = 30_000;
+
 /**
  * Executes one function call and returns its `function_call_output`. Never throws: an unknown tool,
- * bad arguments or a failing tool become an `{"error": ...}` output the model can read and react to.
+ * bad arguments, a failing tool, a timeout or a cancellation become an `{"error": ...}` output the
+ * model can read and react to.
  */
-export async function runTool(registry: ToolRegistry, call: FunctionCallItem): Promise<FunctionCallOutput> {
+export async function runTool(
+  registry: ToolRegistry,
+  call: FunctionCallItem,
+  options: RunToolOptions = {},
+): Promise<FunctionCallOutput> {
   const tool = registry.get(call.name);
   if (tool === undefined) return output(call, { error: `Unknown tool: ${call.name}` });
 
   const args = parseArguments(call.arguments);
   if ("error" in args) return output(call, { error: `Invalid arguments: ${args.error}` });
 
+  const problems = registry.validateArguments(tool.name, args.value);
+  if (problems.length > 0) return output(call, { error: `Invalid arguments: ${problems.join("; ")}` });
+
+  if (options.signal?.aborted) return output(call, { error: "Tool call cancelled" });
+  return output(call, await execute(tool, args.value, call.call_id, options));
+}
+
+/** Runs the tool, racing it against the timeout and the caller's signal. */
+async function execute(
+  tool: Tool,
+  args: Record<string, unknown>,
+  callId: string,
+  options: RunToolOptions,
+): Promise<unknown> {
+  const timeoutMs = tool.timeoutMs ?? options.timeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS;
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+
+  // Settles when `signal` aborts, with the error output for whichever source fired.
+  const { promise: stopped, resolve: stop } = Promise.withResolvers<unknown>();
+  const onAbort = () =>
+    stop(
+      timeout.aborted
+        ? { error: `Tool ${tool.name} timed out after ${timeoutMs} ms` }
+        : { error: "Tool call cancelled" },
+    );
+  signal.addEventListener("abort", onAbort, { once: true });
+
   try {
-    return output(call, await tool.execute(args.value, { callId: call.call_id }));
+    const run = Promise.resolve().then(() => tool.execute(args, { callId, signal }));
+    return await Promise.race([run, stopped]);
   } catch (error) {
-    return output(call, { error: error instanceof Error ? error.message : String(error) });
+    return { error: error instanceof Error ? error.message : String(error) };
+  } finally {
+    signal.removeEventListener("abort", onAbort);
   }
 }
 

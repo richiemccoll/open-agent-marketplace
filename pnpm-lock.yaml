@@ -24,11 +24,26 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4)(yaml@2.9.1))
 
+  apps/cli:
+    dependencies:
+      '@oam/harness':
+        specifier: workspace:*
+        version: link:../../packages/harness
+      '@oam/model':
+        specifier: workspace:*
+        version: link:../../packages/model
+
   packages/harness:
     dependencies:
       '@oam/model':
         specifier: workspace:*
         version: link:../model
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: ^3.0.1
+        version: 3.0.1(ajv@8.20.0)
     devDependencies:
       '@oam/test-kit':
         specifier: workspace:*
