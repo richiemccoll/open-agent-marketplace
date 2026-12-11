@@ -19,6 +19,10 @@ export type CompactionItem = ItemOfType<"compaction">;
 
 export type InputItem = S["ItemParam"];
 
+// ── Tools: what we offer the model ─────────────────────────────────────────
+
+export type FunctionToolParam = S["FunctionToolParam"];
+
 // ── Streaming events: the SSE events of POST /responses ─────────────────────
 
 export type StreamEvent = paths["/responses"]["post"]["responses"]["200"]["content"]["text/event-stream"];

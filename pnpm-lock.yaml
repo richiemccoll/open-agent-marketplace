@@ -24,6 +24,16 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4)(yaml@2.9.1))
 
+  packages/harness:
+    dependencies:
+      '@oam/model':
+        specifier: workspace:*
+        version: link:../model
+    devDependencies:
+      '@oam/test-kit':
+        specifier: workspace:*
+        version: link:../test-kit
+
   packages/model:
     dependencies:
       yaml:
