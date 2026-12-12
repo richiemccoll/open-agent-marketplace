@@ -1,4 +1,5 @@
 import type { ModelProvider } from "./provider.js";
+import { createAnthropicProvider } from "./providers/anthropic.js";
 import { createOpenResponsesProvider } from "./providers/open-responses-http.js";
 import { createScriptedProvider, type Script } from "./providers/scripted.js";
 
@@ -8,7 +9,8 @@ import { createScriptedProvider, type Script } from "./providers/scripted.js";
  */
 export type ProviderConfig =
   | { provider: "scripted"; script: Script }
-  | { provider: "openresponses"; baseUrl: string; model: string; apiKey?: string };
+  | { provider: "openresponses"; baseUrl: string; model: string; apiKey?: string }
+  | { provider: "anthropic"; apiKey: string; model: string; baseUrl?: string };
 
 export class ProviderConfigError extends Error {
   constructor(message: string) {
@@ -47,11 +49,25 @@ export function createProvider(config: ProviderConfig): ModelProvider {
       });
     }
 
+    case "anthropic": {
+      const { baseUrl, model, apiKey } = loose;
+      if (typeof apiKey !== "string" || apiKey === "") {
+        throw new ProviderConfigError("The anthropic provider needs an apiKey");
+      }
+      if (typeof model !== "string" || model === "") {
+        throw new ProviderConfigError("The anthropic provider needs a model");
+      }
+      if (baseUrl !== undefined && !isHttpUrl(baseUrl)) {
+        throw new ProviderConfigError("The anthropic provider's baseUrl must start with http:// or https://");
+      }
+      return createAnthropicProvider({ apiKey, model, ...(baseUrl !== undefined && { baseUrl }) });
+    }
+
     default:
       throw new ProviderConfigError(
         provider === undefined
-          ? 'Missing provider: set it to "scripted" or "openresponses"'
-          : `Unknown provider ${JSON.stringify(provider)}: expected "scripted" or "openresponses"`,
+          ? 'Missing provider: set it to "scripted", "openresponses" or "anthropic"'
+          : `Unknown provider ${JSON.stringify(provider)}: expected "scripted", "openresponses" or "anthropic"`,
       );
   }
 }

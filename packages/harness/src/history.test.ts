@@ -61,8 +61,34 @@ describe("toInputItem", () => {
     expect(await validateAgainst(itemParamSchema, toInputItem(item))).toEqual({ valid: true, issues: [] });
   });
 
+  it("turns a reasoning item into a reasoning input item, keeping encrypted_content unchanged (TASK-014)", () => {
+    const reasoning = {
+      type: "reasoning",
+      id: "rs_1",
+      summary: [{ type: "summary_text", text: "Need the time." }],
+      encrypted_content: '{"type":"thinking","thinking":"","signature":"sig=="}',
+    } as Item;
+
+    expect(toInputItem(reasoning)).toEqual({
+      type: "reasoning",
+      id: "rs_1",
+      summary: [{ type: "summary_text", text: "Need the time." }],
+      encrypted_content: '{"type":"thinking","thinking":"","signature":"sig=="}',
+    });
+  });
+
+  it("omits encrypted_content when the reasoning item has none", () => {
+    const reasoning = { type: "reasoning", id: "rs_2", summary: [] } as Item;
+    expect(toInputItem(reasoning)).toEqual({ type: "reasoning", id: "rs_2", summary: [] });
+  });
+
+  it("produces a schema-valid ItemParam for reasoning", async () => {
+    const reasoning = { type: "reasoning", id: "rs_1", summary: [], encrypted_content: "opaque" } as Item;
+    expect(await validateAgainst(itemParamSchema, toInputItem(reasoning))).toEqual({ valid: true, issues: [] });
+  });
+
   it("throws on output items the loop doesn't handle yet", () => {
-    const reasoning = { type: "reasoning", id: "rs_1", summary: [] } as Item;
-    expect(() => toInputItem(reasoning)).toThrow("Unsupported output item: reasoning");
+    const compaction = { type: "compaction", id: "cmp_1", encrypted_content: "x", created_by: "server" } as Item;
+    expect(() => toInputItem(compaction)).toThrow("Unsupported output item: compaction");
   });
 });

@@ -24,6 +24,18 @@ export function toInputItem(item: Item): InputItem {
           part.type === "output_text" ? [{ type: "output_text" as const, text: part.text }] : [],
         ),
       };
+    case "reasoning":
+      // Sent back unchanged: some providers (Anthropic's thinking blocks) reject a history whose
+      // reasoning was edited, and `encrypted_content` is how they carry it between turns.
+      return {
+        type: "reasoning",
+        id: item.id,
+        // The output schema allows any content part here; the input schema only summary_text.
+        summary: item.summary.flatMap((part) =>
+          part.type === "summary_text" ? [{ type: "summary_text" as const, text: part.text }] : [],
+        ),
+        ...(item.encrypted_content != null && { encrypted_content: item.encrypted_content }),
+      };
     default:
       throw new Error(`Unsupported output item: ${item.type}`);
   }

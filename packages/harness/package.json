@@ -19,6 +19,7 @@
     "ajv-formats": "^3.0.1"
   },
   "devDependencies": {
-    "@oam/test-kit": "workspace:*"
+    "@oam/test-kit": "workspace:*",
+    "undici": "^8.14.1"
   }
 }

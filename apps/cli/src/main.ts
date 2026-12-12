@@ -4,12 +4,15 @@ import { chat, type Output } from "./chat.js";
 
 const USAGE = `Usage: oam chat --script <file> [--input <text>] [--max-steps <n>]
        oam chat --provider openresponses --base-url <url> --model <name> [--input <text>] [--max-steps <n>]
+       oam chat --provider anthropic [--model <name>] [--base-url <url>] [--input <text>] [--max-steps <n>]
 
-  --provider   scripted (default) | openresponses
-  --base-url   falls back to OAM_BASE_URL
-  --model      falls back to OAM_MODEL
+  --provider   scripted (default) | openresponses | anthropic
+  --base-url   falls back to OAM_BASE_URL (openresponses only; anthropic defaults to api.anthropic.com)
+  --model      falls back to OAM_MODEL (anthropic: then claude-opus-5-5)
   API key:     OAM_API_KEY (environment only, never a flag)
 `;
+
+const DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
 
 export interface Io {
   stdout: Output;
@@ -83,6 +86,14 @@ async function providerConfig(args: ChatArgs, env: Env): Promise<ProviderConfig>
         baseUrl: args.baseUrl ?? env.OAM_BASE_URL ?? "",
         model: args.model ?? env.OAM_MODEL ?? "",
         ...(env.OAM_API_KEY ? { apiKey: env.OAM_API_KEY } : {}),
+      };
+    case "anthropic":
+      // OAM_BASE_URL is not read here: it usually points at an Open Responses server.
+      return {
+        provider: "anthropic",
+        apiKey: env.OAM_API_KEY ?? "",
+        model: args.model ?? env.OAM_MODEL ?? DEFAULT_ANTHROPIC_MODEL,
+        ...(args.baseUrl !== undefined && { baseUrl: args.baseUrl }),
       };
     default:
       throw new ProviderConfigError(`Unknown provider ${JSON.stringify(args.provider)}`);

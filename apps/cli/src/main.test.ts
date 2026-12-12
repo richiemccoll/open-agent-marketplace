@@ -203,3 +203,68 @@ describe("oam chat --provider openresponses", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 });
+
+// ── TASK-014: --provider anthropic ──────────────────────────────────────────
+
+/** A fake Anthropic Messages server: answers every POST with one text turn as SSE. */
+function stubAnthropic(text: string) {
+  const events = [
+    { type: "message_start", message: { id: "msg_01", model: "claude-opus-5-5" } },
+    { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+    { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } },
+    { type: "content_block_stop", index: 0 },
+    { type: "message_delta", delta: { stop_reason: "end_turn" } },
+    { type: "message_stop" },
+  ];
+  const body = events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("");
+  const fetch = vi.fn(
+    async (_url: string, _init: RequestInit) =>
+      new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+
+describe("oam chat --provider anthropic", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("talks to api.anthropic.com with the key from OAM_API_KEY and claude-opus-5-5 by default", async () => {
+    const fetch = stubAnthropic("Hello from Claude.");
+    const { code, stdout } = await run(["chat", "--provider", "anthropic"], { OAM_API_KEY: "sk-ant-test" });
+
+    expect(code).toBe(0);
+    expect(stdout).toBe("Hello from Claude.\n");
+    expect(fetch.mock.calls[0]?.[0]).toBe("https://api.anthropic.com/v1/messages");
+    expect(new Headers(fetch.mock.calls[0]?.[1].headers).get("x-api-key")).toBe("sk-ant-test");
+    expect(JSON.parse(fetch.mock.calls[0]?.[1].body as string)).toMatchObject({ model: "claude-opus-5-5" });
+  });
+
+  it("takes --model and --base-url, and ignores OAM_BASE_URL", async () => {
+    const fetch = stubAnthropic("Hi.");
+    const env = { OAM_API_KEY: "sk-ant-test", OAM_BASE_URL: "http://localhost:11434/v1" };
+    await run(["chat", "--provider", "anthropic", "--model", "claude-sonnet-5-5"], env);
+    await run(["chat", "--provider", "anthropic", "--base-url", "https://proxy.example/v1"], env);
+
+    expect(fetch.mock.calls[0]?.[0]).toBe("https://api.anthropic.com/v1/messages");
+    expect(JSON.parse(fetch.mock.calls[0]?.[1].body as string)).toMatchObject({ model: "claude-sonnet-5-5" });
+    expect(fetch.mock.calls[1]?.[0]).toBe("https://proxy.example/v1/messages");
+  });
+
+  it("exits 2 naming the missing key, without calling the API", async () => {
+    const fetch = stubAnthropic("unused");
+    const { code, stderr } = await run(["chat", "--provider", "anthropic"]);
+
+    expect(code).toBe(2);
+    expect(stderr).toMatch(/^error: .*apiKey/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("exits 1 when the API rejects the key, without printing it", async () => {
+    const body = { type: "error", error: { type: "authentication_error", message: "invalid x-api-key sk-ant-bad" } };
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify(body), { status: 401 }));
+    const { code, stderr } = await run(["chat", "--provider", "anthropic"], { OAM_API_KEY: "sk-ant-bad" });
+
+    expect(code).toBe(1);
+    expect(stderr).toBe("error: HTTP 401: invalid x-api-key [REDACTED]\n");
+  });
+});

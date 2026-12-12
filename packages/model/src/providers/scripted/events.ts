@@ -1,11 +1,11 @@
 import type { FunctionCallItem, Item, MessageItem, StreamEvent } from "../../items.js";
 import type { components } from "../../open-responses.gen.js";
+import { type ResponseResource, responseResource } from "../response-resource.js";
 import type { ScriptFunctionCall } from "./script.js";
 
 // Builds the Open Responses event sequence for one scripted turn. Pure and synchronous:
 // the same arguments always return the same events, which is what makes the provider deterministic.
 
-type ResponseResource = components["schemas"]["ResponseResource"];
 type OutputTextPart = components["schemas"]["OutputTextContent"];
 
 /** A turn that produces output (failures are handled by the provider, not here). */
@@ -110,46 +110,10 @@ function responseId(turn: number): string {
 }
 
 function response(id: string, model: string, status: "in_progress" | "completed", output: Item[]): ResponseResource {
-  return {
-    ...BASE_RESPONSE,
-    id,
-    model,
-    status,
-    output,
-    completed_at: status === "completed" ? COMPLETED_AT : null,
-  };
+  const completedAt = status === "completed" ? COMPLETED_AT : null;
+  return responseResource({ id, model, status, output, createdAt: CREATED_AT, completedAt });
 }
 
 // Fixed timestamps: the same script must produce byte-identical streams on every run.
 const CREATED_AT = 1765195200;
 const COMPLETED_AT = 1765195201;
-
-/** Every other ResponseResource field. Most are required-but-nullable, so they're sent as explicit nulls. */
-const BASE_RESPONSE = {
-  object: "response",
-  created_at: CREATED_AT,
-  incomplete_details: null,
-  previous_response_id: null,
-  instructions: null,
-  error: null,
-  tools: [],
-  tool_choice: "auto",
-  truncation: "disabled",
-  parallel_tool_calls: true,
-  text: { format: { type: "text" } },
-  top_p: 1,
-  presence_penalty: 0,
-  frequency_penalty: 0,
-  top_logprobs: 0,
-  temperature: 1,
-  reasoning: null,
-  usage: null,
-  max_output_tokens: null,
-  max_tool_calls: null,
-  store: false,
-  background: false,
-  service_tier: "default",
-  metadata: {},
-  safety_identifier: null,
-  prompt_cache_key: null,
-} satisfies Omit<ResponseResource, "id" | "model" | "status" | "output" | "completed_at">;

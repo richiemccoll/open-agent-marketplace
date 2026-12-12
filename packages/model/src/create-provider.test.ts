@@ -35,6 +35,15 @@ describe("createProvider", () => {
     await expect(collect(provider.stream(request))).rejects.toMatchObject({ kind: "authentication" });
     expect(fetch).toHaveBeenCalledWith("http://localhost:11434/v1/responses", expect.anything());
   });
+
+  it("builds an Anthropic provider that calls {baseUrl}/messages (TASK-014)", async () => {
+    const fetch = vi.fn(async () => new Response("", { status: 401 }));
+    vi.stubGlobal("fetch", fetch);
+    const provider = createProvider({ provider: "anthropic", apiKey: "sk-ant", model: "claude-opus-5-5" });
+
+    await expect(collect(provider.stream(request))).rejects.toMatchObject({ kind: "authentication" });
+    expect(fetch).toHaveBeenCalledWith("https://api.anthropic.com/v1/messages", expect.anything());
+  });
 });
 
 describe("createProvider: invalid config fails loudly", () => {
@@ -47,6 +56,10 @@ describe("createProvider: invalid config fails loudly", () => {
     ["openresponses with an empty model", { provider: "openresponses", baseUrl: "http://x/v1", model: "" }, /model/],
     ["a baseUrl that isn't a URL", { provider: "openresponses", baseUrl: "localhost:11434", model: "m" }, /baseUrl/],
     ["a non-http baseUrl", { provider: "openresponses", baseUrl: "ftp://x/v1", model: "m" }, /baseUrl/],
+    ["anthropic without apiKey", { provider: "anthropic", model: "claude-opus-5-5" }, /apiKey/],
+    ["anthropic with an empty apiKey", { provider: "anthropic", apiKey: "", model: "claude-opus-5-5" }, /apiKey/],
+    ["anthropic without model", { provider: "anthropic", apiKey: "sk-ant" }, /model/],
+    ["anthropic with a bad baseUrl", { provider: "anthropic", apiKey: "sk-ant", model: "m", baseUrl: "x" }, /baseUrl/],
   ];
 
   it.each(cases)("%s", (_case, config, message) => {
