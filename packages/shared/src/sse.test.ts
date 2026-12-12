@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSse, parseSseJson, SseParser } from "../src/index.js";
+import { parseSse, parseSseJson, SseParser } from "./sse.js";
 
 describe("parseSse (HTML Living Standard §9.2.6)", () => {
   it("joins multi-line data fields with LF", () => {

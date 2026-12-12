@@ -1,3 +1,4 @@
+export { parseSse, parseSseJson, type SseEvent, SseParser, type TypedSseEvent } from "@oam/shared";
 export {
   DEFAULT_REDACTED_HEADERS,
   decodeBody,
@@ -18,4 +19,3 @@ export {
   type ValidationResult,
   validateAgainst,
 } from "./schema.js";
-export { parseSse, parseSseJson, type SseEvent, SseParser, type TypedSseEvent } from "./sse.js";

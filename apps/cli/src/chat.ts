@@ -1,12 +1,12 @@
 import { type AgentResult, createCalculatorTool, createGetTimeTool, createToolRegistry, runAgent } from "@oam/harness";
-import { createScriptedProvider, loadScript } from "@oam/model";
+import type { ModelProvider } from "@oam/model";
 
 export interface Output {
   write(text: string): void;
 }
 
 export interface ChatOptions {
-  scriptPath: string;
+  provider: ModelProvider;
   input: string;
   out: Output;
   maxSteps?: number;
@@ -14,10 +14,9 @@ export interface ChatOptions {
   now?: () => Date;
 }
 
-/** Runs one scripted conversation, streaming text and tool calls to `out`. */
+/** Runs one conversation, streaming text and tool calls to `out`. */
 export async function chat(options: ChatOptions): Promise<AgentResult> {
-  const { out } = options;
-  const provider = createScriptedProvider(await loadScript(options.scriptPath));
+  const { out, provider } = options;
   const tools = createToolRegistry([
     createGetTimeTool(options.now ? { now: options.now } : {}),
     createCalculatorTool(),

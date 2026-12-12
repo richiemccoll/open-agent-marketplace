@@ -5,5 +5,12 @@
     "outDir": "dist"
   },
   "include": ["src"],
-  "references": [{ "path": "../test-kit" }]
+  "references": [
+    {
+      "path": "../test-kit"
+    },
+    {
+      "path": "../shared"
+    }
+  ]
 }

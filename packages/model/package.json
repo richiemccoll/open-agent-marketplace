@@ -15,9 +15,11 @@
     "openresponses:sync": "sh scripts/sync-open-responses.sh"
   },
   "devDependencies": {
-    "@oam/test-kit": "workspace:*"
+    "@oam/test-kit": "workspace:*",
+    "undici": "^8.14.1"
   },
   "dependencies": {
+    "@oam/shared": "workspace:*",
     "yaml": "^2.9.1"
   }
 }

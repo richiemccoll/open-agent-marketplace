@@ -13,9 +13,13 @@ export interface ModelProvider {
 }
 
 export type ModelProviderErrorKind =
+  | "network" // the request never got a response (DNS, connection refused, …)
+  | "authentication" // HTTP 401 / 403
   | "rate_limited" // HTTP 429
   | "server_error" // HTTP 5xx
+  | "invalid_request" // any other HTTP 4xx
   | "malformed_event" // the stream sent something that isn't a valid event
+  | "response_failed" // the model reported failure: an `error` event or `response.failed`
   | "script_exhausted" // scripted provider: stream() called after the last turn
   | "script_no_match"; // scripted provider: no `match` branch applied
 

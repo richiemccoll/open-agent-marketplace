@@ -8,3 +8,4 @@ export function assertDefined<T>(value: T, message = "Expected value to be defin
   }
   return value;
 }
+export * from "./sse.js";

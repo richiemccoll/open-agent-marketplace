@@ -2,6 +2,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createProvider, loadScript, type ModelProvider } from "@oam/model";
 import { describe, expect, it } from "vitest";
 import { chat, type Output } from "./chat.js";
 
@@ -15,6 +16,10 @@ function memoryOutput(): Output & { text: () => string; writes: string[] } {
   return { writes, write: (text) => void writes.push(text), text: () => writes.join("") };
 }
 
+async function scripted(path: string): Promise<ModelProvider> {
+  return createProvider({ provider: "scripted", script: await loadScript(path) });
+}
+
 async function scriptFile(yaml: string): Promise<string> {
   const path = join(await mkdtemp(join(tmpdir(), "oam-chat-")), "script.yaml");
   await writeFile(path, yaml);
@@ -24,7 +29,12 @@ async function scriptFile(yaml: string): Promise<string> {
 describe("chat", () => {
   it("prints both tool calls with their outputs, then the streamed answer", async () => {
     const out = memoryOutput();
-    await chat({ scriptPath: demoScript, input: "What time is it, and what's 3 × 4?", out, now: fixedNow });
+    await chat({
+      provider: await scripted(demoScript),
+      input: "What time is it, and what's 3 × 4?",
+      out,
+      now: fixedNow,
+    });
 
     expect(out.text()).toBe(
       [
@@ -43,7 +53,7 @@ describe("chat", () => {
   it("streams the answer as several writes, not one", async () => {
     const out = memoryOutput();
     await chat({
-      scriptPath: await scriptFile('turns:\n  - text: "A reply long enough to arrive in chunks."\n'),
+      provider: await scripted(await scriptFile('turns:\n  - text: "A reply long enough to arrive in chunks."\n')),
       input: "Hi",
       out,
     });
@@ -53,13 +63,18 @@ describe("chat", () => {
   });
 
   it("returns the agent result", async () => {
-    const result = await chat({ scriptPath: demoScript, input: "Hi", out: memoryOutput(), now: fixedNow });
+    const result = await chat({
+      provider: await scripted(demoScript),
+      input: "Hi",
+      out: memoryOutput(),
+      now: fixedNow,
+    });
     expect(result).toMatchObject({ status: "completed", steps: 3 });
   });
 
   it("reports when the step budget runs out", async () => {
     const out = memoryOutput();
-    const result = await chat({ scriptPath: demoScript, input: "Hi", out, maxSteps: 1, now: fixedNow });
+    const result = await chat({ provider: await scripted(demoScript), input: "Hi", out, maxSteps: 1, now: fixedNow });
 
     expect(result.status).toBe("max_steps");
     expect(out.text()).toMatch(/\n\[stopped: max_steps after 1 steps\]\n$/);
@@ -77,7 +92,7 @@ describe("chat", () => {
         "",
       ].join("\n"),
     );
-    await chat({ scriptPath: script, input: "Hi", out });
+    await chat({ provider: await scripted(script), input: "Hi", out });
 
     expect(out.text()).toContain(
       `← calculator: {"error":"Invalid arguments: /operation must be equal to one of the allowed values"}\n`,
