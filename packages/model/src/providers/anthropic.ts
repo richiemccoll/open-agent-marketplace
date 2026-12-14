@@ -41,9 +41,14 @@ export function createAnthropicProvider(options: AnthropicOptions): ModelProvide
 
   return {
     // An async generator: nothing (not even the request translation) runs until the first next().
-    async *stream(request: ModelRequest): AsyncGenerator<StreamEvent> {
+    async *stream(request: ModelRequest, signal?: AbortSignal): AsyncGenerator<StreamEvent> {
       const body = toMessagesRequest(request, defaults);
-      const response = await postJson(url, { headers, body, ...(options.fetch && { fetch: options.fetch }) });
+      const response = await postJson(url, {
+        headers,
+        body,
+        ...(signal && { signal }),
+        ...(options.fetch && { fetch: options.fetch }),
+      });
       if (!response.ok) throw await httpError(response, redact);
 
       const translator = new MessagesStreamTranslator({ model: body.model, now, redact });

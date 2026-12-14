@@ -91,7 +91,13 @@ describe("oam: runtime errors exit 1", () => {
   });
 
   it("a model provider failure", async () => {
-    const { code, stderr } = await run(["chat", "--script", await scriptFile("turns:\n  - fail: 500\n")]);
+    const { code, stderr } = await run([
+      "chat",
+      "--max-retries",
+      "0",
+      "--script",
+      await scriptFile("turns:\n  - fail: 500\n"),
+    ]);
 
     expect(code).toBe(1);
     expect(stderr).toMatch(/^error: .*500/);
@@ -303,5 +309,21 @@ describe("oam chat --session", () => {
     } finally {
       await rm(path, { force: true });
     }
+  });
+});
+
+describe("oam chat limits", () => {
+  it("reports retries on stderr separately from the answer", async () => {
+    const script = await scriptFile("turns:\n  - fail: 429\n  - text: ok\n");
+    const result = await run(["chat", "--script", script]);
+    expect(result.stdout).toBe("ok\n");
+    expect(result.stderr).toMatch(/retry 1: 429 in \d+ ms/);
+  });
+  it("prints the exhausted budget and never starts the blocked tool", async () => {
+    const result = await run(["chat", "--script", demoScript, "--max-tool-calls", "0"]);
+    expect(result.stdout).toBe("\n[stopped: budget_exceeded (maxToolCalls)]\n");
+  });
+  it("rejects negative spend limits", async () => {
+    expect((await run(["chat", "--script", demoScript, "--max-spend-minor", "-1"])).code).toBe(2);
   });
 });

@@ -30,11 +30,12 @@ export function createOpenResponsesProvider(options: OpenResponsesHttpOptions): 
 
   return {
     supportsPreviousResponseId: options.stateful ?? false,
-    async compact(input, model = options.model) {
+    async compact(input, model = options.model, signal) {
       const body: components["schemas"]["CompactResponseMethodPublicBody"] = { model, input };
       const response = await postJson(`${url}/compact`, {
         headers: { ...headers, accept: "application/json" },
         body,
+        ...(signal && { signal }),
         ...(options.fetch && { fetch: options.fetch }),
       });
       if ([404, 405, 501].includes(response.status)) {
@@ -56,9 +57,14 @@ export function createOpenResponsesProvider(options: OpenResponsesHttpOptions): 
       return data.output;
     },
     // An async generator: nothing (not even fetch) runs until the first next().
-    async *stream(request: ModelRequest): AsyncGenerator<StreamEvent> {
+    async *stream(request: ModelRequest, signal?: AbortSignal): AsyncGenerator<StreamEvent> {
       const body = { ...request, model: request.model ?? options.model, stream: true };
-      const response = await postJson(url, { headers, body, ...(options.fetch && { fetch: options.fetch }) });
+      const response = await postJson(url, {
+        headers,
+        body,
+        ...(signal && { signal }),
+        ...(options.fetch && { fetch: options.fetch }),
+      });
       if (!response.ok) throw await httpError(response, redact);
 
       let terminated = false;

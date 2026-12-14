@@ -17,6 +17,8 @@ export interface Tool {
   execute(args: Record<string, unknown>, ctx: ToolContext): unknown | Promise<unknown>;
   /** Overrides the run's tool timeout for this tool. */
   timeoutMs?: number;
+  /** Simulated charge per invocation, in integer minor units. */
+  spendMinor?: number;
 }
 
 export interface ToolRegistry {
@@ -45,6 +47,9 @@ export function createToolRegistry(tools: Tool[]): ToolRegistry {
       throw new ToolDefinitionError(`Invalid tool name ${JSON.stringify(tool.name)}: must match ${TOOL_NAME}`);
     }
     if (byName.has(tool.name)) throw new ToolDefinitionError(`Duplicate tool name: ${tool.name}`);
+    if (tool.spendMinor !== undefined && (!Number.isSafeInteger(tool.spendMinor) || tool.spendMinor < 0)) {
+      throw new ToolDefinitionError(`Invalid spendMinor for tool ${tool.name}`);
+    }
     byName.set(tool.name, tool);
     validators.set(tool.name, compileValidator(tool));
   }

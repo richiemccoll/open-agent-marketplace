@@ -3,8 +3,10 @@ import {
   createCalculatorTool,
   createGetTimeTool,
   createToolRegistry,
+  type RunAgentOptions,
   runAgent,
   type Session,
+  type ToolRegistry,
 } from "@oam/harness";
 import type { ModelProvider } from "@oam/model";
 
@@ -17,6 +19,11 @@ export interface ChatOptions {
   input: string;
   out: Output;
   maxSteps?: number;
+  tools?: ToolRegistry;
+  limits?: Pick<
+    RunAgentOptions,
+    "signal" | "budget" | "maxRetries" | "onRetry" | "idleTimeoutMs" | "turnTimeoutMs" | "toolTimeoutMs"
+  >;
   session?: Session;
   /** The clock for `get_time`; injectable so tests are deterministic. */
   now?: () => Date;
@@ -25,12 +32,12 @@ export interface ChatOptions {
 /** Runs one conversation, streaming text and tool calls to `out`. */
 export async function chat(options: ChatOptions): Promise<AgentResult> {
   const { out, provider } = options;
-  const tools = createToolRegistry([
-    createGetTimeTool(options.now ? { now: options.now } : {}),
-    createCalculatorTool(),
-  ]);
+  const tools =
+    options.tools ??
+    createToolRegistry([createGetTimeTool(options.now ? { now: options.now } : {}), createCalculatorTool()]);
 
   const run = runAgent({
+    ...options.limits,
     provider,
     tools,
     input: options.input,
@@ -50,9 +57,11 @@ export async function chat(options: ChatOptions): Promise<AgentResult> {
         out.write(`← ${event.call.name}: ${event.output.output as string}\n`);
         break;
       case "result":
-        out.write(
-          event.result.status === "max_steps" ? `\n[stopped: max_steps after ${event.result.steps} steps]\n` : "\n",
-        );
+        if (event.result.status === "budget_exceeded") {
+          out.write(`\n[stopped: budget_exceeded (${event.result.limit})]\n`);
+        } else if (event.result.status === "max_steps") {
+          out.write(`\n[stopped: max_steps after ${event.result.steps} steps]\n`);
+        } else out.write("\n");
         return event.result;
     }
   }

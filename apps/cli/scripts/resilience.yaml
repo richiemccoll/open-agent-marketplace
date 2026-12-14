@@ -1,0 +1,10 @@
+turns:
+  - fail: 429
+  - fail: 429
+  - function_calls:
+      - name: slow_lookup
+        arguments: {}
+  - match:
+      - when: { last_tool_output_contains: "timed out" }
+        text: "The lookup timed out."
+      - text: "Unexpected tool result."

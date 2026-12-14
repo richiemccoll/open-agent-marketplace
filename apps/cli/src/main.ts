@@ -1,13 +1,21 @@
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
-import { fileSessionStore, validSessionId } from "@oam/harness";
+import { type Budget, fileSessionStore, validSessionId } from "@oam/harness";
 import { createProvider, loadScript, type ProviderConfig, ProviderConfigError } from "@oam/model";
-import { chat, type Output } from "./chat.js";
+import { type ChatOptions, chat, type Output } from "./chat.js";
 
 const USAGE = `Usage: oam chat --script <file> [--input <text>] [--max-steps <n>]
        oam chat --provider openresponses --base-url <url> --model <name> [--input <text>] [--max-steps <n>]
        oam chat --provider anthropic [--model <name>] [--base-url <url>] [--input <text>] [--max-steps <n>]
 
+  --max-retries <n>    retry 429/5xx before streaming starts (default 2)
+  --idle-ms <n>        maximum wait for a model event
+  --turn-ms <n>        maximum time for one model turn including retries
+  --tool-ms <n>        default timeout per tool
+  --max-tokens <n>     cumulative token budget
+  --max-tool-calls <n> cumulative tool call budget
+  --max-wall-ms <n>    elapsed time budget
+  --max-spend-minor <n> simulated spend budget in minor units
   --session <id>       resume or create a local conversation
   --compact-at <n>     estimated token budget for a session (default 32000)
   --stateful           enable server-side storage and response IDs (openresponses only)
@@ -36,13 +44,14 @@ interface ChatArgs {
   session?: string;
   compactAt?: number;
   stateful?: boolean;
+  limits: NonNullable<ChatOptions["limits"]>;
 }
 
 /**
  * The `oam` command. Returns the exit code instead of calling process.exit, so it's testable.
  * 0 = finished, 1 = runtime error, 2 = usage or configuration error.
  */
-export async function main(argv: string[], io: Io, env: Env = process.env): Promise<number> {
+export async function main(argv: string[], io: Io, env: Env = process.env, signal?: AbortSignal): Promise<number> {
   const args = parseChatArgs(argv);
   if (args === undefined) {
     io.stderr.write(USAGE);
@@ -63,6 +72,12 @@ export async function main(argv: string[], io: Io, env: Env = process.env): Prom
     await chat({
       provider,
       input: args.input,
+      limits: {
+        ...args.limits,
+        ...(signal && { signal }),
+        onRetry: ({ retry, error, delayMs }) =>
+          io.stderr.write(`[retry ${retry}: ${error.status ?? error.kind} in ${delayMs} ms]\n`),
+      },
       out: io.stdout,
       ...(args.session && {
         session: {
@@ -75,6 +90,7 @@ export async function main(argv: string[], io: Io, env: Env = process.env): Prom
     });
     return 0;
   } catch (error) {
+    if (signal?.aborted) return 130;
     if (error instanceof ProviderConfigError) {
       io.stderr.write(`error: ${error.message}\n${USAGE}`);
       return 2;
@@ -132,7 +148,28 @@ function parseChatArgs(argv: string[]): ChatArgs | undefined {
   if (!parsed) return undefined;
   const { values } = parsed;
 
-  const args: ChatArgs = { provider: values.provider ?? "scripted", input: values.input ?? "Hello" };
+  const budget: Budget = {};
+  const limits: ChatArgs["limits"] = { budget };
+  const settings = [
+    ["max-retries", "maxRetries"],
+    ["idle-ms", "idleTimeoutMs"],
+    ["turn-ms", "turnTimeoutMs"],
+    ["tool-ms", "toolTimeoutMs"],
+    ["max-tokens", "maxTokens"],
+    ["max-tool-calls", "maxToolCalls"],
+    ["max-wall-ms", "maxWallMs"],
+    ["max-spend-minor", "maxSpendMinor"],
+  ] as const;
+  for (const [flag, key] of settings) {
+    const raw = values[flag];
+    if (raw === undefined) continue;
+    const value = Number(raw);
+    if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value > 2_147_483_647) return undefined;
+    if (key === "maxRetries" || key === "idleTimeoutMs" || key === "turnTimeoutMs" || key === "toolTimeoutMs") {
+      limits[key] = value;
+    } else budget[key] = value;
+  }
+  const args: ChatArgs = { limits, provider: values.provider ?? "scripted", input: values.input ?? "Hello" };
   if (values.stateful) {
     if (args.provider !== "openresponses") return undefined;
     args.stateful = true;
@@ -172,6 +209,14 @@ function parseFlags(rest: string[]) {
         model: { type: "string" },
         input: { type: "string", default: "Hello" },
         "max-steps": { type: "string" },
+        "max-retries": { type: "string" },
+        "idle-ms": { type: "string" },
+        "turn-ms": { type: "string" },
+        "tool-ms": { type: "string" },
+        "max-tokens": { type: "string" },
+        "max-tool-calls": { type: "string" },
+        "max-wall-ms": { type: "string" },
+        "max-spend-minor": { type: "string" },
       },
       strict: true,
       allowPositionals: false,

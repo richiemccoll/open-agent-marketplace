@@ -179,7 +179,9 @@ describe("compaction", () => {
   it("leaves the last snapshot intact on a failed answer following a summary", async () => {
     const items = [user("old")];
     await store().save(id, { items });
-    const provider = createScriptedProvider({ turns: [{ text: "summary" }, { fail: 500 }] });
+    const provider = createScriptedProvider({
+      turns: [{ text: "summary" }, { fail: 500 }, { fail: 500 }, { fail: 500 }],
+    });
     await expect(turn(provider, "new", 1)).rejects.toMatchObject({ kind: "server_error" });
     expect(await store().load(id)).toEqual({ items });
   });

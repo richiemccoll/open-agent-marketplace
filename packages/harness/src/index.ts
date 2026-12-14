@@ -1,7 +1,9 @@
 export * from "./agent.js";
+export type { Budget } from "./budget.js";
 export * from "./builtin-tools.js";
 export { estimateTokens } from "./compaction.js";
 export * from "./history.js";
+export type { ResilienceOptions, RetryNotice } from "./resilience.js";
 export * from "./run-tool.js";
 export * from "./session.js";
 export * from "./tools.js";

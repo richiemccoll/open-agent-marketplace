@@ -7,15 +7,17 @@ export type ModelRequest = components["schemas"]["CreateResponseBody"];
 export interface ModelProvider {
   readonly supportsPreviousResponseId?: boolean;
   /** Returns undefined when the backend has no native compaction endpoint. */
-  compact?(input: InputItem[], model?: string): Promise<Item[] | undefined>;
+  compact?(input: InputItem[], model?: string, signal?: AbortSignal): Promise<Item[] | undefined>;
   /**
    * Streams the model's response as Open Responses events. Failures surface as a rejected
    * `next()` carrying a `ModelProviderError`, never as a synchronous throw.
    */
-  stream(request: ModelRequest): AsyncIterable<StreamEvent>;
+  stream(request: ModelRequest, signal?: AbortSignal): AsyncIterable<StreamEvent>;
 }
 
 export type ModelProviderErrorKind =
+  | "idle_timeout"
+  | "turn_timeout"
   | "network" // the request never got a response (DNS, connection refused, …)
   | "authentication" // HTTP 401 / 403
   | "rate_limited" // HTTP 429
@@ -30,11 +32,17 @@ export class ModelProviderError extends Error {
   readonly kind: ModelProviderErrorKind;
   /** The HTTP status, for HTTP failures. */
   readonly status?: number;
+  readonly retryAfterMs?: number;
 
-  constructor(kind: ModelProviderErrorKind, message: string, options: { status?: number; cause?: unknown } = {}) {
+  constructor(
+    kind: ModelProviderErrorKind,
+    message: string,
+    options: { status?: number; retryAfterMs?: number; cause?: unknown } = {},
+  ) {
     super(message, { cause: options.cause });
     this.name = "ModelProviderError";
     this.kind = kind;
+    if (options.retryAfterMs !== undefined) this.retryAfterMs = options.retryAfterMs;
     if (options.status !== undefined) this.status = options.status;
   }
 }

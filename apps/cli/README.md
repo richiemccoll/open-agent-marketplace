@@ -49,3 +49,30 @@ pnpm oam chat --session demo --script apps/cli/scripts/recall.yaml --input "What
 - By default the harness sends the saved history. For Open Responses servers supporting stored responses, add `--stateful` on each invocation to request server storage and send only new items with `previous_response_id`. Omit it to replay locally if the server has expired the ID.
 - Use `--compact-at 8000` to change the default 32,000 estimated token threshold. At the start of a resumed turn the harness estimates one token per four characters of serialized items. If over budget, it compacts prior turns and preserves the new input. The threshold is a trigger, not a hard context limit.
 - Open Responses uses `/responses/compact` when available. Other providers and HTTP 404, 405 or 501 use an extra tool-free model call for a summary. For scripted runs this consumes one extra script turn. A successful checkpoint replaces older items with the compacted context.
+
+## Retries, cancellation and budgets
+
+The harness retries HTTP 429 and 5xx failures up to twice before the first event. It uses exponential backoff with jitter and respects `Retry-After` seconds or an HTTP date. Retry notices go to stderr. Use `--max-retries 0` to disable retries.
+
+| Flag | Default | Scope |
+| --- | --- | --- |
+| `--idle-ms` | 30000 | Wait for the next model event, including the first |
+| `--turn-ms` | 120000 | One model call including retries and backoff |
+| `--tool-ms` | 30000 | Each tool unless it declares its own timeout |
+| `--max-wall-ms` | Unlimited | Whole agent run |
+| `--max-tokens` | Unlimited | Input and output across calls |
+| `--max-tool-calls` | Unlimited | Total calls, checking each parallel batch before execution |
+| `--max-spend-minor` | Unlimited | Sum of simulated tool charges in integer minor units |
+
+Budgets reset on each invocation. A stop prints `budget_exceeded` and the limit name. The harness estimates token usage at four characters per token and uses reported usage when available. Actual provider billing may differ. The built-in tools have zero simulated cost. Tools can declare a fixed `spendMinor` per call.
+
+Ctrl-C cancels pending requests, retry delays and tool calls. The CLI exits with code 130. Tools should honor `ctx.signal` to stop their own work. The previous completed session checkpoint remains available.
+
+Run the offline demo to see two 429s followed by a hung lookup and a timeout.
+
+```sh
+pnpm typecheck
+pnpm exec node apps/cli/scripts/resilience.mjs
+```
+
+Pass a session ID as the last argument to allow 30 seconds for a manual Ctrl-C test.

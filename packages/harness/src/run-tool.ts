@@ -43,7 +43,10 @@ async function execute(
   options: RunToolOptions,
 ): Promise<unknown> {
   const timeoutMs = tool.timeoutMs ?? options.timeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS;
-  const timeout = AbortSignal.timeout(timeoutMs);
+  // Keep the CLI alive when a hung tool has no active I/O handles.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timeout = controller.signal;
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
 
   // Settles when `signal` aborts, with the error output for whichever source fired.
@@ -62,6 +65,7 @@ async function execute(
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
   } finally {
+    clearTimeout(timer);
     signal.removeEventListener("abort", onAbort);
   }
 }

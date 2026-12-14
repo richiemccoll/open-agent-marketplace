@@ -7,6 +7,7 @@ import { ModelProviderError, type ModelProviderErrorKind } from "../provider.js"
 export interface PostOptions {
   headers: Record<string, string>;
   body: unknown;
+  signal?: AbortSignal;
   fetch?: typeof globalThis.fetch;
 }
 
@@ -16,10 +17,12 @@ export async function postJson(url: string, options: PostOptions): Promise<Respo
   try {
     return await (options.fetch ?? globalThis.fetch)(url, {
       method: "POST",
+      ...(options.signal && { signal: options.signal }),
       headers,
       body: JSON.stringify(options.body),
     });
   } catch (error) {
+    options.signal?.throwIfAborted();
     throw new ModelProviderError("network", `Request to ${url} failed: ${(error as Error).message}`, { cause: error });
   }
 }
@@ -35,7 +38,13 @@ export function kindForStatus(status: number): ModelProviderErrorKind {
 export async function httpError(response: Response, redact: (text: string) => string): Promise<ModelProviderError> {
   const detail = errorMessageOf(await response.text().catch(() => ""));
   const message = `HTTP ${response.status}${detail ? `: ${redact(detail)}` : ""}`;
-  return new ModelProviderError(kindForStatus(response.status), message, { status: response.status });
+  const retryAfter = response.headers.get("retry-after");
+  const delay =
+    retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Date.parse(retryAfter ?? "") - Date.now();
+  return new ModelProviderError(kindForStatus(response.status), message, {
+    status: response.status,
+    ...(Number.isFinite(delay) && { retryAfterMs: Math.max(0, delay) }),
+  });
 }
 
 /** `error.message` from an `{ "error": { "message" } }` body (Open Responses, OpenAI and Anthropic all use it). */

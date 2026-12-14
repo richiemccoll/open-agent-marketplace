@@ -259,7 +259,7 @@ describe("runAgent: maxSteps", () => {
 describe("runAgent: provider errors", () => {
   it("propagates a ModelProviderError out of the iteration", async () => {
     const provider = createScriptedProvider({ turns: [callTurn("get_price"), { fail: 500 }] });
-    const run = collect(runAgent({ provider, tools: shopTools, input: "Go" }));
+    const run = collect(runAgent({ provider, tools: shopTools, input: "Go", maxRetries: 0 }));
 
     await expect(run).rejects.toBeInstanceOf(ModelProviderError);
     await expect(run).rejects.toMatchObject({ kind: "server_error", status: 500 });
