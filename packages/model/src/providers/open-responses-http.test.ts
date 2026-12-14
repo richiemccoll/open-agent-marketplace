@@ -320,3 +320,25 @@ describe("open responses HTTP provider: no unhandled rejections", () => {
     expect(() => provider(fakeFetch(() => jsonResponse(500, {}))).stream(request)).not.toThrow();
   });
 });
+
+describe("native compaction", () => {
+  it.each([404, 405, 501])("allows local summarization on HTTP %i", async (status) => {
+    const fetch = fakeFetch(() => jsonResponse(status, {}));
+    expect(await provider(fetch).compact?.([])).toBeUndefined();
+    expect(fetch.calls[0]?.url).toBe("https://llm.example/v1/responses/compact");
+    expect(fetch.calls[0]?.init.headers).toMatchObject({
+      authorization: "Bearer sk-secret-123",
+      accept: "application/json",
+    });
+  });
+
+  it("propagates service failures instead of spending a second request", async () => {
+    const fetch = fakeFetch(() => jsonResponse(429, { error: { message: "wait" } }));
+    await expect(provider(fetch).compact?.([])).rejects.toMatchObject({ kind: "rate_limited", status: 429 });
+  });
+
+  it("rejects a response that would silently discard history", async () => {
+    const fetch = fakeFetch(() => jsonResponse(200, { object: "response.compaction", output: [] }));
+    await expect(provider(fetch).compact?.([])).rejects.toMatchObject({ kind: "malformed_event" });
+  });
+});

@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
+import { fileSessionStore, validSessionId } from "@oam/harness";
 import { createProvider, loadScript, type ProviderConfig, ProviderConfigError } from "@oam/model";
 import { chat, type Output } from "./chat.js";
 
@@ -6,6 +8,9 @@ const USAGE = `Usage: oam chat --script <file> [--input <text>] [--max-steps <n>
        oam chat --provider openresponses --base-url <url> --model <name> [--input <text>] [--max-steps <n>]
        oam chat --provider anthropic [--model <name>] [--base-url <url>] [--input <text>] [--max-steps <n>]
 
+  --session <id>       resume or create a local conversation
+  --compact-at <n>     estimated token budget for a session (default 32000)
+  --stateful           enable server-side storage and response IDs (openresponses only)
   --provider   scripted (default) | openresponses | anthropic
   --base-url   falls back to OAM_BASE_URL (openresponses only; anthropic defaults to api.anthropic.com)
   --model      falls back to OAM_MODEL (anthropic: then claude-opus-5-5)
@@ -28,6 +33,9 @@ interface ChatArgs {
   model?: string;
   input: string;
   maxSteps?: number;
+  session?: string;
+  compactAt?: number;
+  stateful?: boolean;
 }
 
 /**
@@ -56,6 +64,13 @@ export async function main(argv: string[], io: Io, env: Env = process.env): Prom
       provider,
       input: args.input,
       out: io.stdout,
+      ...(args.session && {
+        session: {
+          id: args.session,
+          store: fileSessionStore(sessionScope(config)),
+          ...(args.compactAt && { compactAt: args.compactAt }),
+        },
+      }),
       ...(args.maxSteps !== undefined && { maxSteps: args.maxSteps }),
     });
     return 0;
@@ -66,6 +81,13 @@ export async function main(argv: string[], io: Io, env: Env = process.env): Prom
     }
     return runtimeError(io, error);
   }
+}
+
+// Bind transcripts to their backend without writing URLs or credentials to disk.
+function sessionScope(config: ProviderConfig): string {
+  if (config.provider === "scripted") return "scripted";
+  const identity = [config.provider, config.baseUrl?.replace(/\/+$/, ""), config.model];
+  return createHash("sha256").update(JSON.stringify(identity)).digest("hex");
 }
 
 function runtimeError(io: Io, error: unknown): number {
@@ -83,6 +105,7 @@ async function providerConfig(args: ChatArgs, env: Env): Promise<ProviderConfig>
       // createProvider checks that baseUrl and model are present and valid.
       return {
         provider: "openresponses",
+        stateful: args.stateful ?? false,
         baseUrl: args.baseUrl ?? env.OAM_BASE_URL ?? "",
         model: args.model ?? env.OAM_MODEL ?? "",
         ...(env.OAM_API_KEY ? { apiKey: env.OAM_API_KEY } : {}),
@@ -105,26 +128,24 @@ function parseChatArgs(argv: string[]): ChatArgs | undefined {
   const [command, ...rest] = argv;
   if (command !== "chat") return undefined;
 
-  let values: Record<string, string | undefined>;
-  try {
-    ({ values } = parseArgs({
-      args: rest,
-      options: {
-        provider: { type: "string", default: "scripted" },
-        script: { type: "string" },
-        "base-url": { type: "string" },
-        model: { type: "string" },
-        input: { type: "string", default: "Hello" },
-        "max-steps": { type: "string" },
-      },
-      strict: true,
-      allowPositionals: false,
-    }));
-  } catch {
-    return undefined; // unknown flag (including --api-key) or a missing value
-  }
+  const parsed = parseFlags(rest);
+  if (!parsed) return undefined;
+  const { values } = parsed;
 
   const args: ChatArgs = { provider: values.provider ?? "scripted", input: values.input ?? "Hello" };
+  if (values.stateful) {
+    if (args.provider !== "openresponses") return undefined;
+    args.stateful = true;
+  }
+  if (values.session !== undefined) {
+    if (!validSessionId(values.session)) return undefined;
+    args.session = values.session;
+  }
+  if (values["compact-at"] !== undefined) {
+    const budget = Number(values["compact-at"]);
+    if (!args.session || !Number.isSafeInteger(budget) || budget < 1) return undefined;
+    args.compactAt = budget;
+  }
   if (values.script !== undefined) args.script = values.script;
   if (values["base-url"] !== undefined) args.baseUrl = values["base-url"];
   if (values.model !== undefined) args.model = values.model;
@@ -135,4 +156,27 @@ function parseChatArgs(argv: string[]): ChatArgs | undefined {
     args.maxSteps = maxSteps;
   }
   return args;
+}
+
+function parseFlags(rest: string[]) {
+  try {
+    return parseArgs({
+      args: rest,
+      options: {
+        provider: { type: "string", default: "scripted" },
+        script: { type: "string" },
+        session: { type: "string" },
+        "compact-at": { type: "string" },
+        stateful: { type: "boolean" },
+        "base-url": { type: "string" },
+        model: { type: "string" },
+        input: { type: "string", default: "Hello" },
+        "max-steps": { type: "string" },
+      },
+      strict: true,
+      allowPositionals: false,
+    });
+  } catch {
+    return undefined; // unknown flag (including --api-key) or a missing value
+  }
 }

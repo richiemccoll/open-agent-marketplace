@@ -9,3 +9,6 @@ coverage/
 
 # Internal planning docs (backlog, ADRs, architecture, protocol notes): local only
 internal/
+
+# Local conversation history
+.oam/

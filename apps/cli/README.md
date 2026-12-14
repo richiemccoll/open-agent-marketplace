@@ -33,3 +33,19 @@ The agent can call two built-in tools, `get_time` and `calculator`.
 | `2` | Usage or configuration error (unknown flag, missing `--script`, `--base-url` or `--model`) |
 
 `pnpm oam` builds the CLI with `tsc --build` before running it: Node can't run the TypeScript sources directly, because their imports use `.js` extensions.
+
+## Resume a conversation
+
+Run these commands from the same directory. The second process reads the calculator output saved by the first.
+
+```sh
+pnpm oam chat --session demo --script apps/cli/scripts/two-tools.yaml --input "Multiply 3 and 4"
+pnpm oam chat --session demo --script apps/cli/scripts/recall.yaml --input "What did the calculator return?"
+```
+
+- Without `--session`, chat runs in memory. Session IDs accept 1–128 letters, digits, underscores or hyphens.
+- Sessions contain plaintext messages and tool results in `.oam/sessions/<id>.jsonl`. Keep them private. Use one writer per ID. The CLI atomically replaces the file after each completed model step and its tool results. Interrupted runs resume from the last saved step.
+- Use the same provider, endpoint and model when resuming. Scripted runs start the selected script from its first turn each time.
+- By default the harness sends the saved history. For Open Responses servers supporting stored responses, add `--stateful` on each invocation to request server storage and send only new items with `previous_response_id`. Omit it to replay locally if the server has expired the ID.
+- Use `--compact-at 8000` to change the default 32,000 estimated token threshold. At the start of a resumed turn the harness estimates one token per four characters of serialized items. If over budget, it compacts prior turns and preserves the new input. The threshold is a trigger, not a hard context limit.
+- Open Responses uses `/responses/compact` when available. Other providers and HTTP 404, 405 or 501 use an extra tool-free model call for a summary. For scripted runs this consumes one extra script turn. A successful checkpoint replaces older items with the compacted context.

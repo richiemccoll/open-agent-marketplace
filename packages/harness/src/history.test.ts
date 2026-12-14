@@ -87,8 +87,8 @@ describe("toInputItem", () => {
     expect(await validateAgainst(itemParamSchema, toInputItem(reasoning))).toEqual({ valid: true, issues: [] });
   });
 
-  it("throws on output items the loop doesn't handle yet", () => {
+  it("keeps opaque compaction content and drops output-only metadata", () => {
     const compaction = { type: "compaction", id: "cmp_1", encrypted_content: "x", created_by: "server" } as Item;
-    expect(() => toInputItem(compaction)).toThrow("Unsupported output item: compaction");
+    expect(toInputItem(compaction)).toEqual({ type: "compaction", id: "cmp_1", encrypted_content: "x" });
   });
 });

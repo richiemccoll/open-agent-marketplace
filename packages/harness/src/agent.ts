@@ -1,6 +1,8 @@
 import type { FunctionCallItem, InputItem, Item, ModelProvider, ModelRequest, StreamEvent } from "@oam/model";
-import { toInputItem } from "./history.js";
+import { resume } from "./compaction.js";
+import { lastMessageText, toInputItem } from "./history.js";
 import { type FunctionCallOutput, type RunToolOptions, runTool } from "./run-tool.js";
+import type { Session } from "./session.js";
 import type { ToolRegistry } from "./tools.js";
 
 export interface RunAgentOptions {
@@ -11,6 +13,7 @@ export interface RunAgentOptions {
   /** Maximum number of model calls. Default 10. */
   maxSteps?: number;
   model?: string;
+  session?: Session;
   /** Cancels the run: checked before every model call and after each step's tools, and passed to tools. */
   signal?: AbortSignal;
   /** Timeout for each tool call, unless the tool sets its own. Default 30 s. */
@@ -39,28 +42,52 @@ const DEFAULT_MAX_STEPS = 10;
 export async function* runAgent(options: RunAgentOptions): AsyncGenerator<HarnessEvent> {
   const { provider, tools, model, signal } = options;
   const maxSteps = options.maxSteps ?? DEFAULT_MAX_STEPS;
-  const history = initialHistory(options.input);
+  signal?.throwIfAborted();
+  const input = initialHistory(options.input);
+  const { session } = options;
+  const conversation = session ? await resume(session, provider, input, model) : { items: input };
+  const history = conversation.items;
+  let cursor = provider.supportsPreviousResponseId ? conversation.cursor : undefined;
+  async function checkpoint() {
+    if (session) await session.store.save(session.id, { items: [...history], ...(cursor && { cursor }) });
+  }
   const toolOptions = runToolOptions(options);
 
   for (let step = 1; step <= maxSteps; step++) {
     signal?.throwIfAborted();
 
     // 1–2. Call the model, re-emitting its events, and keep the finished output.
-    const request: ModelRequest = { input: [...history], tools: tools.toOpenResponsesTools(), stream: true };
+    const request: ModelRequest = {
+      input: history.slice(cursor?.offset),
+      tools: tools.toOpenResponsesTools(),
+      stream: true,
+    };
+    if (provider.supportsPreviousResponseId) {
+      request.store = true;
+      if (cursor) request.previous_response_id = cursor.id;
+    }
     if (model !== undefined) request.model = model;
 
     let output: Item[] = [];
+    let responseId: string | undefined;
     for await (const event of provider.stream(request)) {
       yield { type: "model_event", step, event };
-      if (event.type === "response.completed") output = event.response.output;
+      if (event.type === "response.completed") {
+        output = event.response.output;
+        responseId = event.response.id;
+      }
     }
 
+    signal?.throwIfAborted();
+    if (session && !responseId) throw new Error("Incomplete response, session unchanged");
     // 3. Append the model's output to the history.
     history.push(...output.map(toInputItem));
+    cursor = provider.supportsPreviousResponseId && responseId ? { id: responseId, offset: history.length } : undefined;
 
     // 4. No tool calls: the model has answered.
     const calls = output.filter((item): item is FunctionCallItem => item.type === "function_call");
     if (calls.length === 0) {
+      await checkpoint();
       yield {
         type: "result",
         result: { status: "completed", text: lastMessageText(output), items: history, steps: step },
@@ -77,6 +104,7 @@ export async function* runAgent(options: RunAgentOptions): AsyncGenerator<Harnes
       history.push(toolOutput);
     }
     signal?.throwIfAborted();
+    await checkpoint();
   }
 
   // 6. Out of steps. The last step's tools already ran, so every call in the history has an output.
@@ -93,11 +121,4 @@ function runToolOptions({ signal, toolTimeoutMs }: RunAgentOptions): RunToolOpti
 function initialHistory(input: string | InputItem[]): InputItem[] {
   if (typeof input === "string") return [{ type: "message", role: "user", content: input }];
   return [...input];
-}
-
-/** The text of the last assistant message in the output, or "" if there is none. */
-function lastMessageText(output: Item[]): string {
-  const message = output.findLast((item) => item.type === "message");
-  if (message?.type !== "message") return "";
-  return message.content.map((part) => (part.type === "output_text" ? part.text : "")).join("");
 }

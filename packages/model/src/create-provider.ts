@@ -9,7 +9,7 @@ import { createScriptedProvider, type Script } from "./providers/scripted.js";
  */
 export type ProviderConfig =
   | { provider: "scripted"; script: Script }
-  | { provider: "openresponses"; baseUrl: string; model: string; apiKey?: string }
+  | { provider: "openresponses"; baseUrl: string; model: string; apiKey?: string; stateful?: boolean }
   | { provider: "anthropic"; apiKey: string; model: string; baseUrl?: string };
 
 export class ProviderConfigError extends Error {
@@ -44,6 +44,7 @@ export function createProvider(config: ProviderConfig): ModelProvider {
       }
       return createOpenResponsesProvider({
         baseUrl,
+        stateful: loose.stateful === true,
         model,
         ...(typeof apiKey === "string" && apiKey ? { apiKey } : {}),
       });

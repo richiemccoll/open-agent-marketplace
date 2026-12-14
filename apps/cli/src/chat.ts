@@ -1,4 +1,11 @@
-import { type AgentResult, createCalculatorTool, createGetTimeTool, createToolRegistry, runAgent } from "@oam/harness";
+import {
+  type AgentResult,
+  createCalculatorTool,
+  createGetTimeTool,
+  createToolRegistry,
+  runAgent,
+  type Session,
+} from "@oam/harness";
 import type { ModelProvider } from "@oam/model";
 
 export interface Output {
@@ -10,6 +17,7 @@ export interface ChatOptions {
   input: string;
   out: Output;
   maxSteps?: number;
+  session?: Session;
   /** The clock for `get_time`; injectable so tests are deterministic. */
   now?: () => Date;
 }
@@ -26,6 +34,7 @@ export async function chat(options: ChatOptions): Promise<AgentResult> {
     provider,
     tools,
     input: options.input,
+    ...(options.session && { session: options.session }),
     ...(options.maxSteps !== undefined && { maxSteps: options.maxSteps }),
   });
 

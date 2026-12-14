@@ -1,4 +1,5 @@
 import type { StreamEvent } from "../items.js";
+import type { components } from "../open-responses.gen.js";
 import { type ModelProvider, ModelProviderError, type ModelRequest } from "../provider.js";
 import { httpError, postJson, readJsonEvents, redactor } from "./http.js";
 
@@ -13,6 +14,8 @@ export interface OpenResponsesHttpOptions {
   model: string;
   /** Sent as `Authorization: Bearer <key>`. Omit for keyless local servers. */
   apiKey?: string;
+  /** Opt into server-side response storage and chaining. */
+  stateful?: boolean;
   /** Injectable for record/replay tests. Default: the global `fetch`. */
   fetch?: typeof globalThis.fetch;
 }
@@ -26,6 +29,32 @@ export function createOpenResponsesProvider(options: OpenResponsesHttpOptions): 
   if (options.apiKey) headers.authorization = `Bearer ${options.apiKey}`;
 
   return {
+    supportsPreviousResponseId: options.stateful ?? false,
+    async compact(input, model = options.model) {
+      const body: components["schemas"]["CompactResponseMethodPublicBody"] = { model, input };
+      const response = await postJson(`${url}/compact`, {
+        headers: { ...headers, accept: "application/json" },
+        body,
+        ...(options.fetch && { fetch: options.fetch }),
+      });
+      if ([404, 405, 501].includes(response.status)) {
+        await response.body?.cancel();
+        return undefined;
+      }
+      if (!response.ok) throw await httpError(response, redact);
+      const data = (await response.json().catch(() => undefined)) as
+        | components["schemas"]["CompactResource"]
+        | undefined;
+      if (
+        data?.object !== "response.compaction" ||
+        !Array.isArray(data.output) ||
+        !data.output.length ||
+        !data.output.some((item) => item?.type === "compaction" && item.encrypted_content)
+      ) {
+        throw new ModelProviderError("malformed_event", "Invalid compacted response");
+      }
+      return data.output;
+    },
     // An async generator: nothing (not even fetch) runs until the first next().
     async *stream(request: ModelRequest): AsyncGenerator<StreamEvent> {
       const body = { ...request, model: request.model ?? options.model, stream: true };

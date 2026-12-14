@@ -1,0 +1,6 @@
+# Resume the session created by two-tools.yaml. The matching branch requires the saved tool output.
+turns:
+  - match:
+      - when: { last_tool_output_contains: '"result":12' }
+        text: "The calculator returned 12."
+      - text: "I don't have the previous calculator result."

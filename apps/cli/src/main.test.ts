@@ -1,4 +1,5 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -266,5 +267,41 @@ describe("oam chat --provider anthropic", () => {
 
     expect(code).toBe(1);
     expect(stderr).toBe("error: HTTP 401: invalid x-api-key [REDACTED]\n");
+  });
+});
+
+describe("oam chat --session", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ["--session", "../escape"],
+    ["--compact-at", "1"],
+    ["--session", "safe", "--compact-at", "0"],
+    ["--stateful"],
+  ])("rejects invalid session arguments %s", async (...flags) => {
+    expect((await run(["chat", "--script", demoScript, ...flags])).code).toBe(2);
+  });
+
+  it("resumes with fresh CLI invocations and isolates endpoints", async () => {
+    const id = randomUUID();
+    const path = join(".oam", "sessions", `${id}.jsonl`);
+    const flags = ["chat", "--provider", "openresponses", "--model", "m", "--stateful", "--session", id];
+    const env = { OAM_BASE_URL: "https://offline.invalid/v1", OAM_API_KEY: "fake-key" };
+    try {
+      const fetch = await stubServer("Remembered.");
+      expect((await run([...flags, "--input", "I like tea"], env)).code).toBe(0);
+      expect(await readFile(path, "utf8")).not.toContain("fake-key");
+      expect((await run([...flags, "--input", "What drink?"], env)).code).toBe(0);
+      const body = JSON.parse(String(fetch.mock.calls[1]?.[1].body));
+      expect(body).toMatchObject({
+        previous_response_id: "resp_1",
+        store: true,
+        input: [{ type: "message", role: "user", content: "What drink?" }],
+      });
+      expect((await run([...flags, "--base-url", "https://other.invalid/v1"], env)).code).toBe(1);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      await rm(path, { force: true });
+    }
   });
 });

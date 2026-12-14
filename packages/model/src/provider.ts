@@ -1,10 +1,13 @@
-import type { StreamEvent } from "./items.js";
+import type { InputItem, Item, StreamEvent } from "./items.js";
 import type { components } from "./open-responses.gen.js";
 
 /** The body of `POST /responses`. Every provider accepts this shape and translates it if needed. */
 export type ModelRequest = components["schemas"]["CreateResponseBody"];
 
 export interface ModelProvider {
+  readonly supportsPreviousResponseId?: boolean;
+  /** Returns undefined when the backend has no native compaction endpoint. */
+  compact?(input: InputItem[], model?: string): Promise<Item[] | undefined>;
   /**
    * Streams the model's response as Open Responses events. Failures surface as a rejected
    * `next()` carrying a `ModelProviderError`, never as a synchronous throw.

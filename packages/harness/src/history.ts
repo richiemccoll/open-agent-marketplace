@@ -15,7 +15,23 @@ export function toInputItem(item: Item): InputItem {
         name: item.name,
         arguments: item.arguments,
       };
+    case "compaction":
+      return { type: "compaction", id: item.id, encrypted_content: item.encrypted_content };
+    case "function_call_output":
+      return { type: item.type, id: item.id, call_id: item.call_id, output: item.output };
     case "message":
+      // Native compaction may retain earlier user messages alongside the encrypted summary.
+      if (item.role !== "assistant") {
+        return {
+          type: "message",
+          role: item.role,
+          id: item.id,
+          content: item.content.map((part) => {
+            if (part.type !== "input_text") throw new Error("Unsupported compacted message content");
+            return { type: "input_text" as const, text: part.text };
+          }),
+        };
+      }
       return {
         type: "message",
         role: "assistant",
@@ -37,6 +53,13 @@ export function toInputItem(item: Item): InputItem {
         ...(item.encrypted_content != null && { encrypted_content: item.encrypted_content }),
       };
     default:
-      throw new Error(`Unsupported output item: ${item.type}`);
+      throw new Error("Unsupported response item");
   }
+}
+
+/** The text of the last assistant message in the output, or "" if there is none. */
+export function lastMessageText(output: Item[]): string {
+  const message = output.findLast((item) => item.type === "message" && item.role === "assistant");
+  if (message?.type !== "message") return "";
+  return message.content.map((part) => (part.type === "output_text" ? part.text : "")).join("");
 }
