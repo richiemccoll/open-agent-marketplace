@@ -6,6 +6,8 @@
 
 - **Open Responses `2026-04-24`**: the model's streaming events and items, through `@oam/model`. No vendor SDK.
 
+- [Agent Skills](https://agentskills.io/specification) uses the SKILL.md format reviewed on 2026-12-14. This project accepts lowercase ASCII letters, digits and single hyphens in names.
+
 ## Usage
 
 ```sh
@@ -76,3 +78,16 @@ pnpm exec node apps/cli/scripts/resilience.mjs
 ```
 
 Pass a session ID as the last argument to allow 30 seconds for a manual Ctrl-C test.
+
+## Agent Skills
+
+Run this offline example from the repository root.
+
+```sh
+pnpm oam chat --script apps/cli/scripts/unit-pricing.yaml \
+  --input "Which is cheaper per 100 g, €3 for 500 g or €5 for 1 kg?"
+```
+
+The CLI discovers `skills/*/SKILL.md` under the working directory. Only each skill's name and description enter the initial instructions. The script calls `activate_skill` for the body, then `read_skill_file` for a conversion table. Its scripted answer depends on both calls returning the expected content.
+
+Use trusted skill directories. Activated text and file contents can reach the model and saved session. References must be regular files under the activated skill, with no symlinks or parent directory segments. Activation lasts one run. Scripts are never executed. Experimental `allowed-tools` declarations are logged to stderr and grant no permissions.

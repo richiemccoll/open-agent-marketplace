@@ -11,7 +11,7 @@
     }
   },
   "scripts": {
-    "test": "vitest run --root ../.. apps/cli/"
+    "test": "cd ../.. && vitest run apps/cli/"
   },
   "dependencies": {
     "@oam/harness": "workspace:*",

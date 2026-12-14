@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
-import { type Budget, fileSessionStore, validSessionId } from "@oam/harness";
+import { type Budget, discoverSkills, fileSessionStore, validSessionId } from "@oam/harness";
 import { createProvider, loadScript, type ProviderConfig, ProviderConfigError } from "@oam/model";
 import { type ChatOptions, chat, type Output } from "./chat.js";
 
@@ -69,7 +69,11 @@ export async function main(argv: string[], io: Io, env: Env = process.env, signa
 
   try {
     const provider = createProvider(config);
+    const skills = await discoverSkills("skills", (name, allowed) =>
+      io.stderr.write(`[skill ${name} allowed-tools (informational): ${JSON.stringify(allowed)}]\n`),
+    );
     await chat({
+      skills,
       provider,
       input: args.input,
       limits: {

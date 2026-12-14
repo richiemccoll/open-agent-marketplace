@@ -6,5 +6,6 @@ export * from "./history.js";
 export type { ResilienceOptions, RetryNotice } from "./resilience.js";
 export * from "./run-tool.js";
 export * from "./session.js";
+export * from "./skills/catalog.js";
 export * from "./tools.js";
 export * from "./validation.js";

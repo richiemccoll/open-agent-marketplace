@@ -41,6 +41,19 @@ async function scriptFile(yaml: string): Promise<string> {
 }
 
 describe("oam chat", () => {
+  it("activates unit-pricing before loading its reference and answering", async () => {
+    const script = fileURLToPath(new URL("../scripts/unit-pricing.yaml", import.meta.url));
+    const { code, stdout } = await run([
+      "chat",
+      "--script",
+      script,
+      "--input",
+      "Which is cheaper per 100 g, €3 for 500 g or €5 for 1 kg?",
+    ]);
+    expect(code).toBe(0);
+    expect(stdout).toMatch(/→ activate_skill.*→ read_skill_file.*€0.50.*€0.60/s);
+  });
+
   it("runs the script and exits 0", async () => {
     const { code, stdout, stderr } = await run(["chat", "--script", demoScript]);
 

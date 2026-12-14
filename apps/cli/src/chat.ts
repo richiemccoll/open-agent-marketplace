@@ -6,6 +6,7 @@ import {
   type RunAgentOptions,
   runAgent,
   type Session,
+  type SkillCatalog,
   type ToolRegistry,
 } from "@oam/harness";
 import type { ModelProvider } from "@oam/model";
@@ -25,6 +26,7 @@ export interface ChatOptions {
     "signal" | "budget" | "maxRetries" | "onRetry" | "idleTimeoutMs" | "turnTimeoutMs" | "toolTimeoutMs"
   >;
   session?: Session;
+  skills?: SkillCatalog;
   /** The clock for `get_time`; injectable so tests are deterministic. */
   now?: () => Date;
 }
@@ -38,6 +40,7 @@ export async function chat(options: ChatOptions): Promise<AgentResult> {
 
   const run = runAgent({
     ...options.limits,
+    ...(options.skills && { skills: options.skills }),
     provider,
     tools,
     input: options.input,

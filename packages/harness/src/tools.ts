@@ -23,6 +23,7 @@ export interface Tool {
 
 export interface ToolRegistry {
   get(name: string): Tool | undefined;
+  withTools(extra: Tool[]): ToolRegistry;
   /** Ajv's messages for `args` against the tool's `parameters`; empty when valid. Throws for an unknown tool. */
   validateArguments(name: string, args: Record<string, unknown>): string[];
   /** The tools as Open Responses `function` tools, for `request.tools`. */
@@ -56,6 +57,7 @@ export function createToolRegistry(tools: Tool[]): ToolRegistry {
 
   return {
     get: (name) => byName.get(name),
+    withTools: (extra) => createToolRegistry([...byName.values(), ...extra]),
     validateArguments: (name, args) => {
       const validate = validators.get(name);
       if (validate === undefined) throw new Error(`Unknown tool: ${name}`);
