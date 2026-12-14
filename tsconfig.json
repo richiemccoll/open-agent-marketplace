@@ -8,6 +8,9 @@
       "path": "apps/mcp-raw-demo"
     },
     {
+      "path": "apps/merchant-catalog-mcp"
+    },
+    {
       "path": "packages/harness"
     },
     {

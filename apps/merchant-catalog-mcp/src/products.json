@@ -1,0 +1,9 @@
+[
+  { "sku": "RUN-04", "name": "Summit running shoes", "priceMinor": 8000, "currency": "GBP" },
+  { "sku": "RUN-02", "name": "Coast running shoes", "priceMinor": 7499, "currency": "GBP" },
+  { "sku": "RUN-01", "name": "Pace running shoes", "priceMinor": 5999, "currency": "GBP" },
+  { "sku": "RUN-03", "name": "Ridge running shoes", "priceMinor": 7499, "currency": "GBP" },
+  { "sku": "RUN-05", "name": "Stride running shoes", "priceMinor": 9200, "currency": "GBP" },
+  { "sku": "RUN-06", "name": "Trail running shoes", "priceMinor": 8500, "currency": "GBP" },
+  { "sku": "WALK-01", "name": "Park walking shoes", "priceMinor": 4999, "currency": "GBP" }
+]

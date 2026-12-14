@@ -1,0 +1,8 @@
+turns:
+  - function_calls:
+      - name: catalog__search_products
+        arguments: { query: running shoes, maxPrice: 7999 }
+  - match:
+      - when: { last_tool_output_contains: '"total":3' }
+        text: "Three pairs are under £80. Pace costs £59.99, and Coast and Ridge cost £74.99 each."
+      - text: "I couldn't confirm the expected running shoe offers."

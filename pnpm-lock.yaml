@@ -38,6 +38,43 @@ importers:
 
   apps/mcp-raw-demo: {}
 
+  apps/merchant-catalog-mcp:
+    dependencies:
+      '@modelcontextprotocol/node':
+        specifier: 2.1.2
+        version: 2.1.2(@modelcontextprotocol/server@2.5.0)
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
+      fastify:
+        specifier: ^5.12.8
+        version: 5.12.8
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@modelcontextprotocol/client':
+        specifier: 2.5.0
+        version: 2.5.0
+      '@oam/harness':
+        specifier: workspace:*
+        version: link:../../packages/harness
+      '@oam/mcp-client-adapter':
+        specifier: workspace:*
+        version: link:../../packages/mcp-client-adapter
+      '@oam/model':
+        specifier: workspace:*
+        version: link:../../packages/model
+      '@oam/test-kit':
+        specifier: workspace:*
+        version: link:../../packages/test-kit
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+      undici:
+        specifier: ^8.14.1
+        version: 8.14.1
+
   packages/harness:
     dependencies:
       '@oam/model':

@@ -1,0 +1,25 @@
+{
+  "name": "@oam/merchant-catalog-mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsc --build && node dist/server.js",
+    "test": "cd ../.. && vitest run apps/merchant-catalog-mcp/"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.5.0",
+    "fastify": "^5.12.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@oam/harness": "workspace:*",
+    "@oam/mcp-client-adapter": "workspace:*",
+    "@oam/model": "workspace:*",
+    "@oam/test-kit": "workspace:*",
+    "ajv": "^8.20.0",
+    "undici": "^8.14.1"
+  }
+}

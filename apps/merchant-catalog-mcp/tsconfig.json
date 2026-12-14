@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "dist", "resolveJsonModule": true, "customConditions": [] },
+  "include": ["src", "src/*.json"],
+  "references": [
+    { "path": "../../packages/harness" },
+    { "path": "../../packages/mcp-client-adapter" },
+    { "path": "../../packages/model" },
+    { "path": "../../packages/test-kit" }
+  ]
+}
