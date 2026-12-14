@@ -1,15 +1,26 @@
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { localhostHostValidation, localhostOriginValidation, toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import Fastify from "fastify";
 import { createCatalog } from "./catalog.js";
+import { openProducts } from "./products.js";
 
-export function buildApp() {
+export function buildApp(databasePath = ":memory:") {
   const app = Fastify({ bodyLimit: 64 * 1024 });
-  const mcp = createMcpHandler(createCatalog, { legacy: "reject" });
+  const products = openProducts(databasePath);
+  const mcp = createMcpHandler(() => createCatalog(products), { legacy: "reject" });
   const handle = toNodeHandler(mcp, { onerror: (error) => app.log.error(error) });
   const validHost = localhostHostValidation();
   const validOrigin = localhostOriginValidation();
-  app.addHook("onClose", async () => mcp.close());
+  app.addHook("onClose", async () => {
+    try {
+      await mcp.close();
+    } finally {
+      products.close();
+    }
+  });
   app.route({
     method: ["GET", "DELETE"],
     url: "/mcp",
@@ -28,7 +39,9 @@ export function buildApp() {
 }
 
 if (import.meta.main) {
-  const app = buildApp();
+  const databasePath = process.env.OAM_CATALOG_DB ?? fileURLToPath(new URL("../.oam/catalog.sqlite", import.meta.url));
+  mkdirSync(dirname(databasePath), { recursive: true });
+  const app = buildApp(databasePath);
   const address = await app.listen({ host: "127.0.0.1", port: Number(process.env.PORT ?? 3100) });
   console.log(`Merchant catalog listening at ${address}/mcp`);
 }

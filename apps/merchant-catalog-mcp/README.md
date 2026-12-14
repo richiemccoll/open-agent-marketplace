@@ -1,6 +1,6 @@
 # Merchant catalog
 
-This local Fastify service speaks [MCP 2026-07-28 over Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) at `POST /mcp`. It reads fictional GBP products from [products.json](src/products.json) at startup.
+This local Fastify service speaks [MCP 2026-07-28 over Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) at `POST /mcp`. It uses Node’s built-in `node:sqlite` module.
 
 From the repository root, start the catalog in one terminal.
 
@@ -17,6 +17,12 @@ pnpm oam chat --mcp apps/merchant-catalog-mcp/catalog.json \
 ```
 
 The service listens on `127.0.0.1:3100`. Set `PORT` to change the port and use the same port in your client config. In MCP Inspector, connect to `http://127.0.0.1:3100/mcp` with the modern protocol era.
+
+## Product storage
+
+The service creates `apps/merchant-catalog-mcp/.oam/catalog.sqlite` on first start and seeds it with fictional GBP products from [products.json](src/products.json). Existing databases retain edits and deletions across restarts. To try a new seed, point `OAM_CATALOG_DB` at a fresh file. Use `:memory:` for a disposable catalog.
+
+One synchronous connection serves the local catalog. Only products persist.
 
 ## Catalog operations
 
