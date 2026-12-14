@@ -41,17 +41,29 @@ async function scriptFile(yaml: string): Promise<string> {
 }
 
 describe("oam chat", () => {
-  it("activates unit-pricing before loading its reference and answering", async () => {
-    const script = fileURLToPath(new URL("../scripts/unit-pricing.yaml", import.meta.url));
-    const { code, stdout } = await run([
-      "chat",
-      "--script",
-      script,
-      "--input",
-      "Which is cheaper per 100 g, €3 for 500 g or €5 for 1 kg?",
-    ]);
+  const offers = [
+    "chat",
+    "--script",
+    "apps/cli/scripts/compare-offers.yaml",
+    "--input",
+    "Which demo merchant can deliver H1 headphones to Nicosia by Friday for the lowest total in euros?",
+  ];
+
+  it("compares eligible offers with shipping and converts the GBP total over MCP", async () => {
+    const { code, stdout, stderr } = await run([...offers, "--mcp", "apps/cli/scripts/mcp.json"]);
+    expect(code, stderr).toBe(0);
+    expect(stdout).toMatch(/→ activate_skill.*→ read_skill_file.*→ calculator.*→ calculator.*→ fx__convert_currency/s);
+    expect(stdout).toContain("Choose Beacon for Friday delivery");
+    expect(stdout).toContain("£70 total is €84");
+    expect(stdout).toContain("Thursday for €87 delivered");
+    expect(stdout).toContain("€72 but arrives Saturday, too late");
+  });
+
+  it("withholds the recommendation when the currency tool is unavailable", async () => {
+    const { code, stdout } = await run(offers);
     expect(code).toBe(0);
-    expect(stdout).toMatch(/→ activate_skill.*→ read_skill_file.*€0.50.*€0.60/s);
+    expect(stdout).toContain("I can't confirm the cheapest offer");
+    expect(stdout).not.toContain("Choose Beacon");
   });
 
   it("runs the script and exits 0", async () => {

@@ -86,11 +86,11 @@ Pass a session ID as the last argument to allow 30 seconds for a manual Ctrl-C t
 Run this offline example from the repository root.
 
 ```sh
-pnpm oam chat --script apps/cli/scripts/unit-pricing.yaml \
-  --input "Which is cheaper per 100 g, €3 for 500 g or €5 for 1 kg?"
+pnpm oam chat --script apps/cli/scripts/compare-offers.yaml --mcp apps/cli/scripts/mcp.json \
+  --input "Which demo merchant can deliver H1 headphones to Nicosia by Friday for the lowest total in euros?"
 ```
 
-The CLI discovers `skills/*/SKILL.md` under the working directory. Only each skill's name and description enter the initial instructions. The script calls `activate_skill` for the body, then `read_skill_file` for a conversion table. Its scripted answer depends on both calls returning the expected content.
+The CLI initially exposes only each skill's name and description. The scripted model activates [compare-offers](../../skills/compare-offers/SKILL.md) and reads three fictional quotes. Cove misses Friday's deadline. The calculator adds delivery to the two eligible prices, then the local MCP server converts Beacon's £70 to €84. Atlas costs €87 and arrives a day earlier.
 
 Use trusted skill directories. Activated text and file contents can reach the model and saved session. References must be regular files under the activated skill, with no symlinks or parent directory segments. Activation lasts one run. Scripts are never executed. Experimental `allowed-tools` declarations are logged to stderr and grant no permissions.
 

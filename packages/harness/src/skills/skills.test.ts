@@ -9,8 +9,8 @@ import { discoverSkills, SkillFormatError } from "./catalog.js";
 
 let root: string;
 let dir: string;
-const name = "unit-pricing";
-const meta = "name: unit-pricing\ndescription: Compare unit prices.";
+const name = "compare-offers";
+const meta = "name: compare-offers\ndescription: Compare delivered prices.";
 async function skill(fields = meta, body = "Body marker") {
   await writeFile(join(dir, "SKILL.md"), `---\n${fields}\n---\n${body}`);
 }
@@ -40,19 +40,19 @@ describe("skill discovery", () => {
     },
   );
   it.each([
-    "name: unit-pricing",
+    "name: compare-offers",
     "description: test",
     `${meta}\nname: duplicate`,
     `${meta}\nbroken: [`,
-    "name: unit-pricing\ndescription: 42",
-    "name: unit-pricing\ndescription: '  '",
-    `name: unit-pricing\ndescription: ${"x".repeat(1025)}`,
+    "name: compare-offers\ndescription: 42",
+    "name: compare-offers\ndescription: '  '",
+    `name: compare-offers\ndescription: ${"x".repeat(1025)}`,
   ])("rejects invalid frontmatter %#", async (fields) => {
     await skill(fields);
     await expect(discoverSkills(root)).rejects.toBeInstanceOf(SkillFormatError);
   });
   it("preserves an indented delimiter in a YAML block scalar and a horizontal rule in the body", async () => {
-    await skill("name: unit-pricing\ndescription: |-\n  Compare\n  ---\n  prices", "First\n\n---\n\nLast");
+    await skill("name: compare-offers\ndescription: |-\n  Compare\n  ---\n  prices", "First\n\n---\n\nLast");
     const skills = await discoverSkills(root);
     expect(skills.metadata).toEqual([{ name, description: "Compare\n---\nprices" }]);
     const tool = createToolRegistry(skills.createTools()).get("activate_skill");
@@ -75,10 +75,10 @@ describe("skill discovery", () => {
   it("handles CRLF and inline --- in quoted YAML, ignores extra keys and logs allowed-tools only", async () => {
     const log = vi.fn();
     await skill(
-      'name: unit-pricing\r\ndescription: "Compare --- packs"\r\nextra: hidden\r\nallowed-tools: Read Bash(git:*)',
+      'name: compare-offers\r\ndescription: "Compare --- offers"\r\nextra: hidden\r\nallowed-tools: Read Bash(git:*)',
     );
     const catalog = await discoverSkills(root, log);
-    expect(catalog.metadata).toEqual([{ name, description: "Compare --- packs" }]);
+    expect(catalog.metadata).toEqual([{ name, description: "Compare --- offers" }]);
     expect(log).toHaveBeenCalledWith(name, ["Read", "Bash(git:*)"]);
     expect(catalog.createTools().map((t) => t.name)).toEqual(["activate_skill", "read_skill_file"]);
   });
@@ -104,7 +104,7 @@ describe("progressive disclosure", () => {
     }
     expect(requests).toHaveLength(2);
     expect(requests[0]?.instructions).toContain(name);
-    expect(requests[0]?.instructions).toContain("Compare unit prices.");
+    expect(requests[0]?.instructions).toContain("Compare delivered prices.");
     expect(requests[1]?.instructions).toBe(requests[0]?.instructions);
     expect(JSON.stringify(requests[0])).not.toMatch(/hidden|old body|new body|SKILL.md/);
     expect(requests[1]?.input).toContainEqual(

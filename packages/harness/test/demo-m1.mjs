@@ -7,28 +7,38 @@ import { createAnthropicProvider, createOpenResponsesProvider, createScriptedPro
 import { replayHttp } from "@oam/test-kit";
 import { fetch as undiciFetch } from "undici";
 
-const input = "Which is cheaper per 100 g, €3 for 500 g or €5 for 1 kg?";
-const answer = "The 1 kg pack costs €0.50 per 100 g. The 500 g pack costs €0.60 per 100 g.";
+const input = "Which demo merchant can deliver H1 headphones to Nicosia by Friday for the lowest total in euros?";
+const answer =
+  "Beacon arrives Friday for £70 (€84 at £1 = €1.20). Atlas arrives Thursday for €87. Cove costs €72 but arrives Saturday.";
 const calls = [
-  { name: "activate_skill", arguments: { name: "unit-pricing" } },
-  { name: "read_skill_file", arguments: { name: "unit-pricing", relativePath: "references/units.md" } },
-  { name: "calculator", arguments: { operation: "divide", a: 300, b: 5 } },
-  { name: "calculator", arguments: { operation: "divide", a: 500, b: 10 } },
+  { name: "activate_skill", arguments: { name: "compare-offers" } },
+  { name: "read_skill_file", arguments: { name: "compare-offers", relativePath: "references/headphones.md" } },
+  { name: "calculator", arguments: { operation: "add", a: 7900, b: 800 } },
+  { name: "calculator", arguments: { operation: "add", a: 6500, b: 500 } },
+  // M1 uses the fixture rate directly, before the MCP currency tool is introduced.
+  { name: "calculator", arguments: { operation: "multiply", a: 7000, b: 1.2 } },
 ];
 const turns = [
   { function_calls: [calls[0]] },
   { function_calls: [calls[1]] },
-  { function_calls: calls.slice(2) },
+  { function_calls: calls.slice(2, 4) },
+  { function_calls: [calls[4]] },
   { text: answer },
 ];
 const skills = await discoverSkills();
 const tools = createToolRegistry([createCalculatorTool()]);
-const expected = ["references/units.md", "1 kg = 1000 g", '{"result":60}', '{"result":50}'];
+const expected = [
+  "references/headphones.md",
+  "| Cove | €72 | €0 | Saturday |",
+  '{"result":8700}',
+  '{"result":7000}',
+  '{"result":8400}',
+];
 
 async function demonstrate(label, provider) {
   console.log(`\n${label}`);
   let count = 0;
-  for await (const event of runAgent({ provider, tools, skills, input, maxSteps: 4, maxRetries: 0 })) {
+  for await (const event of runAgent({ provider, tools, skills, input, maxSteps: turns.length, maxRetries: 0 })) {
     if (event.type === "tool_end") {
       const { call, output } = event;
       assert.equal(call.name, calls[count].name);
@@ -39,7 +49,7 @@ async function demonstrate(label, provider) {
       count++;
     }
     if (event.type === "result") {
-      assert.equal(count, 4);
+      assert.equal(count, calls.length);
       assert.equal(event.result.status, "completed");
       assert.equal(event.result.text, answer);
       console.log(`  ${event.result.text}`);
