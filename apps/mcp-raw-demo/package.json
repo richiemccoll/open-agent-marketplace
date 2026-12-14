@@ -1,0 +1,10 @@
+{
+  "name": "@oam/mcp-raw-demo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.ts",
+    "test": "vitest run --root ../.. apps/mcp-raw-demo/"
+  }
+}

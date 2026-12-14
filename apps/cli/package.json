@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@oam/harness": "workspace:*",
-    "@oam/model": "workspace:*"
+    "@oam/model": "workspace:*",
+    "@oam/mcp-client-adapter": "workspace:*"
   }
 }

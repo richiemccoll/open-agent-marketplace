@@ -340,3 +340,18 @@ describe("oam chat limits", () => {
     expect((await run(["chat", "--script", demoScript, "--max-spend-minor", "-1"])).code).toBe(2);
   });
 });
+
+it("calls a real namespaced MCP tool from a scripted chat", async () => {
+  const result = await run([
+    "chat",
+    "--script",
+    "apps/cli/scripts/mcp.yaml",
+    "--mcp",
+    "apps/cli/scripts/mcp.json",
+    "--input",
+    "what is 50 GBP in EUR?",
+  ]);
+  expect(result.code, result.stderr).toBe(0);
+  expect(result.stdout).toContain('← fx__convert_currency: {"amountMinor":6000,"currency":"EUR"}');
+  expect(result.stdout).toContain("£50 is €60");
+});

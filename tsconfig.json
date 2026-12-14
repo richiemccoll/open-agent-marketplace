@@ -5,7 +5,13 @@
       "path": "apps/cli"
     },
     {
+      "path": "apps/mcp-raw-demo"
+    },
+    {
       "path": "packages/harness"
+    },
+    {
+      "path": "packages/mcp-client-adapter"
     },
     {
       "path": "packages/model"

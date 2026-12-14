@@ -1,12 +1,14 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-// Resolve workspace packages to their TypeScript source (the "source" export condition in each
-// package.json), so tests never need a build first and never run stale dist/ output.
-// Node tests run in Vite's `ssr` environment, which reads ssr.resolve.conditions, not resolve.conditions.
-const conditions = ["source", "import", "default"];
-
+// Only workspace packages should resolve to source. External SDK dependencies
+// such as eventsource publish a "source" condition that Node cannot run.
 export default defineConfig({
-  ssr: { resolve: { conditions } },
+  resolve: {
+    alias: [
+      { find: /^@oam\/([^/]+)$/, replacement: fileURLToPath(new URL("./packages/$1/src/index.ts", import.meta.url)) },
+    ],
+  },
   test: {
     include: ["{apps,packages}/*/src/**/*.test.ts", "{apps,packages}/*/test/**/*.test.ts"],
   },

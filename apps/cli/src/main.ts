@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
 import { type Budget, discoverSkills, fileSessionStore, validSessionId } from "@oam/harness";
+import { connectMcp, loadConfig, McpConfigError } from "@oam/mcp-client-adapter";
 import { createProvider, loadScript, type ProviderConfig, ProviderConfigError } from "@oam/model";
 import { type ChatOptions, chat, type Output } from "./chat.js";
 
@@ -8,6 +9,7 @@ const USAGE = `Usage: oam chat --script <file> [--input <text>] [--max-steps <n>
        oam chat --provider openresponses --base-url <url> --model <name> [--input <text>] [--max-steps <n>]
        oam chat --provider anthropic [--model <name>] [--base-url <url>] [--input <text>] [--max-steps <n>]
 
+  --mcp <file>         load tools from a trusted MCP server config
   --max-retries <n>    retry 429/5xx before streaming starts (default 2)
   --idle-ms <n>        maximum wait for a model event
   --turn-ms <n>        maximum time for one model turn including retries
@@ -37,6 +39,7 @@ export type Env = Record<string, string | undefined>;
 interface ChatArgs {
   provider: string;
   script?: string;
+  mcp?: string;
   baseUrl?: string;
   model?: string;
   input: string;
@@ -72,7 +75,9 @@ export async function main(argv: string[], io: Io, env: Env = process.env, signa
     const skills = await discoverSkills("skills", (name, allowed) =>
       io.stderr.write(`[skill ${name} allowed-tools (informational): ${JSON.stringify(allowed)}]\n`),
     );
+    await using mcp = args.mcp === undefined ? undefined : await connectMcp(await loadConfig(args.mcp), signal);
     await chat({
+      ...(mcp && { extraTools: await mcp.listTools() }),
       skills,
       provider,
       input: args.input,
@@ -95,7 +100,7 @@ export async function main(argv: string[], io: Io, env: Env = process.env, signa
     return 0;
   } catch (error) {
     if (signal?.aborted) return 130;
-    if (error instanceof ProviderConfigError) {
+    if (error instanceof ProviderConfigError || error instanceof McpConfigError) {
       io.stderr.write(`error: ${error.message}\n${USAGE}`);
       return 2;
     }
@@ -187,6 +192,7 @@ function parseChatArgs(argv: string[]): ChatArgs | undefined {
     if (!args.session || !Number.isSafeInteger(budget) || budget < 1) return undefined;
     args.compactAt = budget;
   }
+  if (values.mcp !== undefined) args.mcp = values.mcp;
   if (values.script !== undefined) args.script = values.script;
   if (values["base-url"] !== undefined) args.baseUrl = values["base-url"];
   if (values.model !== undefined) args.model = values.model;
@@ -205,6 +211,7 @@ function parseFlags(rest: string[]) {
       args: rest,
       options: {
         provider: { type: "string", default: "scripted" },
+        mcp: { type: "string" },
         script: { type: "string" },
         session: { type: "string" },
         "compact-at": { type: "string" },

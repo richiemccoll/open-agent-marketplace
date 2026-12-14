@@ -5,5 +5,15 @@
     "outDir": "dist"
   },
   "include": ["src"],
-  "references": [{ "path": "../../packages/harness" }, { "path": "../../packages/model" }]
+  "references": [
+    {
+      "path": "../../packages/harness"
+    },
+    {
+      "path": "../../packages/model"
+    },
+    {
+      "path": "../../packages/mcp-client-adapter"
+    }
+  ]
 }

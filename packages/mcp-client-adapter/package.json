@@ -1,0 +1,23 @@
+{
+  "name": "@oam/mcp-client-adapter",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "test": "vitest run --root ../.. packages/mcp-client-adapter/"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@oam/harness": "workspace:*"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/server-everything": "2.4.1"
+  }
+}

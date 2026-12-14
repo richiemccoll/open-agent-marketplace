@@ -1,0 +1,3 @@
+{
+  "servers": [{ "name": "fx", "command": "node", "args": ["apps/mcp-raw-demo/src/server.ts"] }]
+}

@@ -8,6 +8,8 @@
 
 - [Agent Skills](https://agentskills.io/specification) uses the SKILL.md format reviewed on 2026-12-14. This project accepts lowercase ASCII letters, digits and single hyphens in names.
 
+- **MCP `2026-07-28`** via `@oam/mcp-client-adapter` over stdio or Streamable HTTP.
+
 ## Usage
 
 ```sh
@@ -91,3 +93,26 @@ pnpm oam chat --script apps/cli/scripts/unit-pricing.yaml \
 The CLI discovers `skills/*/SKILL.md` under the working directory. Only each skill's name and description enter the initial instructions. The script calls `activate_skill` for the body, then `read_skill_file` for a conversion table. Its scripted answer depends on both calls returning the expected content.
 
 Use trusted skill directories. Activated text and file contents can reach the model and saved session. References must be regular files under the activated skill, with no symlinks or parent directory segments. Activation lasts one run. Scripts are never executed. Experimental `allowed-tools` declarations are logged to stderr and grant no permissions.
+
+## MCP tools
+
+From the repository root, run an offline chat with a scripted model and a real stdio server.
+
+```sh
+pnpm oam chat --mcp apps/cli/scripts/mcp.json --script apps/cli/scripts/mcp.yaml --input "What is 50 GBP in EUR?"
+```
+
+The script calls `fx__convert_currency` with 5000 pence. The server returns 6000 euro cents at the fixed demo rate.
+
+Use `--mcp` with any provider. Only load trusted config files because a stdio entry runs a local command from the CLI working directory. Each server needs a unique name and one transport.
+
+```json
+{
+  "servers": [
+    { "name": "fx", "command": "node", "args": ["apps/mcp-raw-demo/src/server.ts"] },
+    { "name": "catalog", "url": "http://127.0.0.1:8000/mcp" }
+  ]
+}
+```
+
+The HTTP example assumes a running server. The CLI discovers tools at startup and closes connections when chat ends. Each combined `server__tool` name must be unique and fit within 64 ASCII letters, digits, underscores or hyphens.

@@ -7,6 +7,7 @@ import {
   runAgent,
   type Session,
   type SkillCatalog,
+  type Tool,
   type ToolRegistry,
 } from "@oam/harness";
 import type { ModelProvider } from "@oam/model";
@@ -21,6 +22,7 @@ export interface ChatOptions {
   out: Output;
   maxSteps?: number;
   tools?: ToolRegistry;
+  extraTools?: Tool[];
   limits?: Pick<
     RunAgentOptions,
     "signal" | "budget" | "maxRetries" | "onRetry" | "idleTimeoutMs" | "turnTimeoutMs" | "toolTimeoutMs"
@@ -34,10 +36,11 @@ export interface ChatOptions {
 /** Runs one conversation, streaming text and tool calls to `out`. */
 export async function chat(options: ChatOptions): Promise<AgentResult> {
   const { out, provider } = options;
-  const tools =
+  const baseTools =
     options.tools ??
     createToolRegistry([createGetTimeTool(options.now ? { now: options.now } : {}), createCalculatorTool()]);
 
+  const tools = options.extraTools ? baseTools.withTools(options.extraTools) : baseTools;
   const run = runAgent({
     ...options.limits,
     ...(options.skills && { skills: options.skills }),

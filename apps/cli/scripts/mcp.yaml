@@ -1,0 +1,9 @@
+model: scripted-model-1
+turns:
+  - function_calls:
+      - name: fx__convert_currency
+        arguments: { amountMinor: 5000, from: GBP, to: EUR }
+  - match:
+      - when: { last_tool_output_contains: '"amountMinor":6000' }
+        text: "At the demo rate, £50 is €60."
+      - text: "The conversion failed."
