@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { createToolRegistry, runAgent } from "@oam/harness";
-import { connectMcp } from "@oam/mcp-client-adapter";
+import { connectMcp, createPolicy } from "@oam/mcp-client-adapter";
 import { createScriptedProvider, loadScript } from "@oam/model";
 import { decodeBody, readExchanges, recordHttp } from "@oam/test-kit";
 import Ajv2020 from "ajv/dist/2020.js";
@@ -12,6 +12,7 @@ import { getGlobalDispatcher, setGlobalDispatcher } from "undici";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { buildApp } from "./server.js";
 
+const testPolicy = createPolicy({ servers: { catalog: { default: "allow" } } });
 const version = "2026-07-28";
 const app = buildApp();
 const client = new Client({ name: "catalog-test", version: "1" }, { versionNegotiation: { mode: { pin: version } } });
@@ -122,7 +123,7 @@ it("records the harness discovering and using the catalog for a strict £80 budg
   try {
     setGlobalDispatcher(recorder);
     await using mcp = await connectMcp([{ name: "catalog", url }]);
-    const tools = createToolRegistry(await mcp.listTools());
+    const tools = createToolRegistry(await mcp.listTools(testPolicy));
     const script = await loadScript(fileURLToPath(new URL("../running-shoes.yaml", import.meta.url)));
     const provider = createScriptedProvider(script);
     const run = runAgent({ provider, tools, input: "Find me running shoes under £80" });

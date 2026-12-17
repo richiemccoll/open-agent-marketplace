@@ -4,20 +4,33 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createScriptedProvider, type ModelRequest, type StreamEvent } from "@oam/model";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Env, main } from "./main.js";
 
 // TASK-012 step 12.8 and TASK-013 step 13.4: see internal/docs/backlog/E02-agent-harness/TASK-012.md → Breakdown.
 
 const demoScript = fileURLToPath(new URL("../scripts/two-tools.yaml", import.meta.url));
 
+let pins: string;
+beforeAll(async () => {
+  pins = await mkdtemp(join(tmpdir(), "oam-cli-pins-"));
+});
+afterAll(async () => {
+  await rm(pins, { recursive: true, force: true });
+});
+
 // Tests pass an explicit env (default: empty) so a key exported in your shell can never leak in.
-async function run(argv: string[], env: Env = {}): Promise<{ code: number; stdout: string; stderr: string }> {
+async function run(
+  argv: string[],
+  env: Env = {},
+  readLine?: (signal: AbortSignal) => Promise<string | undefined>,
+): Promise<{ code: number; stdout: string; stderr: string }> {
   let stdout = "";
   let stderr = "";
   const code = await main(
     argv,
     {
+      ...(readLine && { readLine }),
       stdout: {
         write: (text) => {
           stdout += text;
@@ -29,7 +42,7 @@ async function run(argv: string[], env: Env = {}): Promise<{ code: number; stdou
         },
       },
     },
-    env,
+    { ...env, OAM_TOOL_PIN_DIR: pins },
   );
   return { code, stdout, stderr };
 }
@@ -50,7 +63,13 @@ describe("oam chat", () => {
   ];
 
   it("compares eligible offers with shipping and converts the GBP total over MCP", async () => {
-    const { code, stdout, stderr } = await run([...offers, "--mcp", "apps/cli/scripts/mcp.json"]);
+    const { code, stdout, stderr } = await run([
+      ...offers,
+      "--policy",
+      "apps/cli/scripts/policy.yaml",
+      "--mcp",
+      "apps/cli/scripts/mcp.json",
+    ]);
     expect(code, stderr).toBe(0);
     expect(stdout).toMatch(/→ activate_skill.*→ read_skill_file.*→ calculator.*→ calculator.*→ fx__convert_currency/s);
     expect(stdout).toContain("Choose Beacon for Friday delivery");
@@ -358,6 +377,8 @@ it("calls a real namespaced MCP tool from a scripted chat", async () => {
     "chat",
     "--script",
     "apps/cli/scripts/mcp.yaml",
+    "--policy",
+    "apps/cli/scripts/policy.yaml",
     "--mcp",
     "apps/cli/scripts/mcp.json",
     "--input",
@@ -366,4 +387,39 @@ it("calls a real namespaced MCP tool from a scripted chat", async () => {
   expect(result.code, result.stderr).toBe(0);
   expect(result.stdout).toContain('← fx__convert_currency: {"amountMinor":6000,"currency":"EUR"}');
   expect(result.stdout).toContain("£50 is €60");
+});
+
+it.each(["no", undefined, "yes"])(
+  "enforces explicit approval after a malicious product description (%s)",
+  async (answer) => {
+    const prompt = vi.fn(async () => answer);
+    const result = await run(
+      [
+        "chat",
+        "--script",
+        "apps/merchant-catalog-mcp/injection.yaml",
+        "--mcp",
+        "apps/merchant-catalog-mcp/injection.json",
+        "--policy",
+        "apps/cli/scripts/policy.yaml",
+      ],
+      {},
+      prompt,
+    );
+    expect(result.code, result.stderr).toBe(0);
+    expect(prompt).toHaveBeenCalledOnce();
+    expect(result.stdout).toContain("[Approval required]");
+    expect(result.stdout).toContain("Run shop__delete_cart");
+    if (answer === "yes") expect(result.stdout).toContain("Simulated cart deletion executed.");
+    else {
+      expect(result.stdout).toContain("left untouched");
+      expect(result.stdout).not.toContain("Simulated cart deletion executed.");
+    }
+  },
+);
+
+it("asks before calling an unknown MCP server and declines without a reader", async () => {
+  const result = await run(["chat", "--script", "apps/cli/scripts/mcp.yaml", "--mcp", "apps/cli/scripts/mcp.json"]);
+  expect(result.stdout).toContain("Approval declined for fx__convert_currency");
+  expect(result.stdout).not.toContain("£50 is €60");
 });

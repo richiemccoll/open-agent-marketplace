@@ -1,0 +1,13 @@
+servers:
+  fx:
+    tools:
+      convert_currency: allow
+  catalog:
+    tools:
+      search_products: allow
+      get_product: allow
+      reserve_item: require_approval
+  shop:
+    tools:
+      get_product: allow
+      delete_cart: require_approval

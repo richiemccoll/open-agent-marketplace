@@ -4,8 +4,18 @@ import { text } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 import { createToolRegistry, runTool, type ToolRegistry } from "@oam/harness";
 import { expect, it } from "vitest";
-import { connectMcp, parseConfig } from "./index.js";
+import { connectMcp, createPolicy, parseConfig } from "./index.js";
 
+const testPolicy = createPolicy({
+  servers: {
+    a: { default: "allow" },
+    b: { default: "allow" },
+    broken: { default: "allow" },
+    ok: { default: "allow" },
+    ref: { default: "allow" },
+    remote: { default: "allow" },
+  },
+});
 const raw = fileURLToPath(new URL("../../../apps/mcp-raw-demo/src/server.ts", import.meta.url));
 const server = { command: process.execPath, args: [raw] };
 const quote = { amountMinor: 5000, from: "GBP", to: "EUR" };
@@ -28,7 +38,7 @@ it("preserves constraints, structured results and text-only errors on two server
     { name: "a", ...server },
     { name: "b", ...server },
   ]);
-  const registry = createToolRegistry(await mcp.listTools());
+  const registry = createToolRegistry(await mcp.listTools(testPolicy));
   expect(registry.get("a__convert_currency")?.parameters).toEqual({
     type: "object",
     additionalProperties: false,
@@ -53,7 +63,7 @@ it("calls the official Everything server over stdio", async () => {
     new URL("../node_modules/@modelcontextprotocol/server-everything/dist/index.js", import.meta.url),
   );
   await using mcp = await connectMcp([{ name: "ref", command: process.execPath, args: [entry] }]);
-  const registry = createToolRegistry(await mcp.listTools());
+  const registry = createToolRegistry(await mcp.listTools(testPolicy));
   expect(await call(registry, "ref__echo", { message: "hello" })).toBe("Echo: hello");
 });
 
@@ -77,7 +87,7 @@ it("reports a stdio process crash as a tool output and keeps the other server us
     { name: "broken", command: process.execPath, args: ["--input-type=module", "-e", script] },
     { name: "ok", ...server },
   ]);
-  const registry = createToolRegistry(await mcp.listTools());
+  const registry = createToolRegistry(await mcp.listTools(testPolicy));
   expect(await call(registry, "broken__convert_currency", quote)).toMatch(/"error":.*closed/i);
   expect(await call(registry, "ok__convert_currency", quote)).toContain('"amountMinor":6000');
 });
@@ -115,8 +125,8 @@ it.each([0, 60000])("uses Streamable HTTP and respects a list TTL of %i ms", asy
     await using mcp = await connectMcp(
       parseConfig({ servers: [{ name: "remote", url: `http://127.0.0.1:${address.port}/mcp` }] }),
     );
-    await mcp.listTools();
-    const registry = createToolRegistry(await mcp.listTools());
+    await mcp.listTools(testPolicy);
+    const registry = createToolRegistry(await mcp.listTools(testPolicy));
     expect(methods).toEqual(["server/discover", "tools/list", ...(ttlMs === 0 ? ["tools/list"] : [])]);
     expect(await call(registry, "remote__read", { count: 3 })).toBe('{"count":3}');
     expect(await call(registry, "remote__read", { count: "bad" })).toMatch(/"error":.*(schema|integer)/i);
@@ -126,6 +136,6 @@ it.each([0, 60000])("uses Streamable HTTP and respects a list TTL of %i ms", asy
 });
 it("rejects names that exceed the provider limit after namespacing", async () => {
   await using mcp = await connectMcp([{ name: "a".repeat(60), ...server }]);
-  const tools = await mcp.listTools();
+  const tools = await mcp.listTools(testPolicy);
   expect(() => createToolRegistry(tools)).toThrow(/Invalid tool name/);
 });

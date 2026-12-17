@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from "node:util";
 import {
   type AgentResult,
   createCalculatorTool,
@@ -61,6 +62,15 @@ export async function chat(options: ChatOptions): Promise<AgentResult> {
         out.write(`\n→ ${event.call.name}(${event.call.arguments})\n`);
         break;
       case "user_input_requested": {
+        if (event.kind === "approval") {
+          out.write(`\n[Approval required] ${JSON.stringify(event.message)}\n`);
+          if (options.readLine) {
+            out.write("Type yes to approve this call once (default no) > ");
+            const reply = await options.readLine(event.signal);
+            event.respond(reply === "yes" ? "yes" : "no");
+          }
+          break;
+        }
         if (!options.readLine) break;
         out.write(`\n[${event.call.name}] ${JSON.stringify(event.message)}\n`);
         while (!event.signal.aborted) {
@@ -74,9 +84,15 @@ export async function chat(options: ChatOptions): Promise<AgentResult> {
         }
         break;
       }
-      case "tool_end":
-        out.write(`← ${event.call.name}: ${event.output.output as string}\n`);
+      case "tool_end": {
+        const value = String(event.output.output);
+        const shown = tools.get(event.call.name)?.untrustedOutput
+          ? stripVTControlCharacters(value.slice(0, 8192)).replaceAll("\r", "\\r").replaceAll("\n", "\\n") +
+            (value.length > 8192 ? " [truncated]" : "")
+          : value;
+        out.write(`← ${event.call.name}: ${shown}\n`);
         break;
+      }
       case "result":
         if (event.result.status === "budget_exceeded") {
           out.write(`\n[stopped: budget_exceeded (${event.result.limit})]\n`);

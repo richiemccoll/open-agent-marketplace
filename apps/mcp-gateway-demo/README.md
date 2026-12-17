@@ -25,15 +25,15 @@ pnpm --filter @oam/mcp-gateway-demo start
 In a third terminal run the scripted chat.
 
 ```sh
-pnpm oam chat --mcp apps/mcp-gateway-demo/gateway.json \
+pnpm oam chat --policy apps/cli/scripts/policy.yaml --mcp apps/mcp-gateway-demo/gateway.json \
   --script apps/merchant-catalog-mcp/reserve.yaml --tool-ms 180000 \
   --input "Reserve the blue trainers"
 ```
 
-On a fresh gateway the logs show discovery on 3101, tool listing on 3102 and the first reservation call on 3101. At the size prompt, run `kill "$first"` in the first shell. Enter `8` in the chat. The retry reaches 3102 and completes the simulated reservation. Run another search while 3101 is down.
+On a fresh gateway the logs show discovery on 3101, tool listing on 3102 and the first reservation call on 3101. Type `yes` to approve the simulated reservation. At the size prompt, run `kill "$first"` in the first shell. Enter `8` in the chat. The retry reaches 3102 and completes the simulated reservation. Run another search while 3101 is down.
 
 ```sh
-pnpm oam chat --mcp apps/mcp-gateway-demo/gateway.json \
+pnpm oam chat --policy apps/cli/scripts/policy.yaml --mcp apps/mcp-gateway-demo/gateway.json \
   --script apps/merchant-catalog-mcp/running-shoes.yaml \
   --input "Find me running shoes under £80"
 ```

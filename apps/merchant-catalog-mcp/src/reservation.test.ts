@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { createToolRegistry, runAgent } from "@oam/harness";
-import { connectMcp } from "@oam/mcp-client-adapter";
+import { connectMcp, createPolicy } from "@oam/mcp-client-adapter";
 import { createScriptedProvider } from "@oam/model";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { buildApp } from "./server.js";
 
+const testPolicy = createPolicy({ servers: { catalog: { default: "allow" } } });
 const key = randomBytes(32);
 let app: ReturnType<typeof buildApp>;
 let url: URL;
@@ -103,7 +104,7 @@ it("rejects missing state, a substituted SKU and invalid choices", async () => {
 
 async function runReservations(skus: string[], respond: boolean) {
   await using mcp = await connectMcp([{ name: "catalog", url }]);
-  const tools = createToolRegistry(await mcp.listTools());
+  const tools = createToolRegistry(await mcp.listTools(testPolicy));
   const provider = createScriptedProvider({
     turns: [
       { function_calls: skus.map((sku) => ({ name: "catalog__reserve_item", arguments: { sku } })) },
