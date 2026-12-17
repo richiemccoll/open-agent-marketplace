@@ -20,6 +20,7 @@ export interface ChatOptions {
   provider: ModelProvider;
   input: string;
   out: Output;
+  readLine?: (signal: AbortSignal) => Promise<string | undefined>;
   maxSteps?: number;
   tools?: ToolRegistry;
   extraTools?: Tool[];
@@ -59,6 +60,20 @@ export async function chat(options: ChatOptions): Promise<AgentResult> {
       case "tool_start":
         out.write(`\n→ ${event.call.name}(${event.call.arguments})\n`);
         break;
+      case "user_input_requested": {
+        if (!options.readLine) break;
+        out.write(`\n[${event.call.name}] ${JSON.stringify(event.message)}\n`);
+        while (!event.signal.aborted) {
+          out.write(`${JSON.stringify(event.field)} ${JSON.stringify(event.choices)} (blank cancels) > `);
+          const answer = await options.readLine(event.signal);
+          if (!answer || event.choices.includes(answer)) {
+            event.respond(answer || undefined);
+            break;
+          }
+          out.write("Please enter one of the listed choices.\n");
+        }
+        break;
+      }
       case "tool_end":
         out.write(`← ${event.call.name}: ${event.output.output as string}\n`);
         break;

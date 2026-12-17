@@ -30,6 +30,7 @@ const USAGE = `Usage: oam chat --script <file> [--input <text>] [--max-steps <n>
 const DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
 
 export interface Io {
+  readLine?: (signal: AbortSignal) => Promise<string | undefined>;
   stdout: Output;
   stderr: Output;
 }
@@ -88,6 +89,7 @@ export async function main(argv: string[], io: Io, env: Env = process.env, signa
           io.stderr.write(`[retry ${retry}: ${error.status ?? error.kind} in ${delayMs} ms]\n`),
       },
       out: io.stdout,
+      ...(io.readLine && { readLine: io.readLine }),
       ...(args.session && {
         session: {
           id: args.session,

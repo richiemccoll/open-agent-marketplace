@@ -1,9 +1,10 @@
 import type { FunctionCallItem, InputItem } from "@oam/model";
-import type { Tool, ToolRegistry } from "./tools.js";
+import type { Tool, ToolContext, ToolRegistry, UserInput } from "./tools.js";
 
 export type FunctionCallOutput = Extract<InputItem, { type: "function_call_output" }>;
 
 export interface RunToolOptions {
+  requestInput?: (input: UserInput, signal: AbortSignal) => Promise<string | undefined>;
   /** Used when the tool has no `timeoutMs` of its own. Default 30 s. */
   timeoutMs?: number;
   /** Cancels the call; the tool's `ctx.signal` aborts too. */
@@ -60,7 +61,10 @@ async function execute(
   signal.addEventListener("abort", onAbort, { once: true });
 
   try {
-    const run = Promise.resolve().then(() => tool.execute(args, { callId, signal }));
+    const context: ToolContext = { callId, signal };
+    const request = options.requestInput;
+    if (request) context.requestInput = (input) => request(input, signal);
+    const run = Promise.resolve().then(() => tool.execute(args, context));
     return await Promise.race([run, stopped]);
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };

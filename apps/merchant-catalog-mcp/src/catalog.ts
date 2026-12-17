@@ -1,6 +1,7 @@
 import { McpServer, ResourceNotFoundError, ResourceTemplate } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { type Products, price, product, resultLimit, sku } from "./products.js";
+import { registerReservation, type reservationCodec } from "./reservation.js";
 
 const searchInput = z.strictObject({
   query: z.string().trim().min(1).max(100),
@@ -11,8 +12,12 @@ function success<T extends Record<string, unknown>>(value: T) {
   return { structuredContent: value, content: [{ type: "text" as const, text: JSON.stringify(value) }] };
 }
 
-export function createCatalog(products: Products) {
-  const server = new McpServer({ name: "merchant-catalog", version: "0.0.0" });
+export function createCatalog(products: Products, codec: ReturnType<typeof reservationCodec>) {
+  const server = new McpServer(
+    { name: "merchant-catalog", version: "0.0.0" },
+    { requestState: { verify: codec.verify } },
+  );
+  registerReservation(server, codec, products);
   server.registerTool(
     "search_products",
     {

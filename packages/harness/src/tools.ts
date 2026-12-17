@@ -1,7 +1,14 @@
 import type { FunctionToolParam } from "@oam/model";
 import { type ArgumentValidator, compileArgumentValidator } from "./validation.js";
 
+export interface UserInput {
+  message: string;
+  field: string;
+  choices: readonly string[];
+}
+
 export interface ToolContext {
+  requestInput?: (input: UserInput) => Promise<string | undefined>;
   /** The `call_id` of the function call being executed. */
   callId: string;
   /** Aborts when the call times out or the run is cancelled. Long-running tools should honour it. */

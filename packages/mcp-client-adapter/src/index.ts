@@ -2,6 +2,7 @@ import { Client, type Tool as McpTool, StreamableHTTPClientTransport } from "@mo
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import type { Tool } from "@oam/harness";
 import { McpConfigError, type ServerConfig } from "./config.js";
+import { activeTool, installInputHandler } from "./input.js";
 
 export { loadConfig, McpConfigError, parseConfig, type ServerConfig } from "./config.js";
 
@@ -10,8 +11,11 @@ function adaptTool(server: string, client: Client, tool: McpTool): Tool {
     name: `${server}__${tool.name}`,
     description: tool.description ?? tool.name,
     parameters: tool.inputSchema,
-    async execute(args, { signal }) {
-      const result = await client.callTool({ name: tool.name, arguments: args }, { signal, toolDefinition: tool });
+    async execute(args, context) {
+      const { signal } = context;
+      const result = await activeTool.run(context, () =>
+        client.callTool({ name: tool.name, arguments: args }, { signal, toolDefinition: tool }),
+      );
       if (result.resultType === "input_required") throw new Error("MCP tool requires additional input");
       const text = result.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
       if (result.isError) throw new Error(text || JSON.stringify(result.structuredContent ?? result.content));
@@ -34,8 +38,9 @@ export async function connectMcp(servers: ServerConfig[], signal?: AbortSignal) 
       if (clients.has(server.name)) throw new McpConfigError(`Duplicate MCP server: ${server.name}`);
       const client = new Client(
         { name: "oam", version: "0.0.0" },
-        { versionNegotiation: { mode: { pin: "2026-07-28" } } },
+        { capabilities: { elicitation: { form: {} } }, versionNegotiation: { mode: { pin: "2026-07-28" } } },
       );
+      installInputHandler(client);
       clients.set(server.name, client);
       const transport =
         "url" in server

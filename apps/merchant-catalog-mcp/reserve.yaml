@@ -1,0 +1,8 @@
+turns:
+  - function_calls:
+      - name: catalog__reserve_item
+        arguments: { sku: RUN-01 }
+  - match:
+      - when: { last_tool_output_contains: '"status":"reserved"' }
+        text: "The blue Pace trainers are reserved in the demo catalog."
+      - text: "I couldn't reserve the trainers."

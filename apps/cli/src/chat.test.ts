@@ -99,3 +99,40 @@ describe("chat", () => {
     );
   });
 });
+
+it("prompts again for invalid choices and passes only the selected value to the tool", async () => {
+  const provider = await scripted(
+    await scriptFile(`
+turns:
+  - function_calls:
+      - name: reserve
+        arguments: {}
+  - match:
+      - when: { last_tool_output_contains: '"size":"8"' }
+        text: Reserved
+`),
+  );
+  const out = memoryOutput();
+  const answers = ["invalid", "8"];
+  const result = await chat({
+    provider,
+    input: "Reserve trainers",
+    out,
+    readLine: async () => answers.shift(),
+    extraTools: [
+      {
+        name: "reserve",
+        description: "Choose a size",
+        parameters: { type: "object" },
+        async execute(_args, ctx) {
+          const size = await ctx.requestInput?.({ field: "size", message: "Pick a size", choices: ["7", "8"] });
+          return { size };
+        },
+      },
+    ],
+  });
+  expect(result).toMatchObject({ status: "completed", text: "Reserved" });
+  expect(out.text()).toContain("Pick a size");
+  expect(out.text()).toContain("Please enter one of the listed choices");
+  expect(JSON.stringify(result.items)).not.toContain("invalid");
+});

@@ -1,9 +1,10 @@
 import type { FunctionCallItem, InputItem, Item, ModelProvider, ModelRequest, StreamEvent } from "@oam/model";
 import { type Budget, BudgetExceeded, Meter } from "./budget.js";
 import { resume } from "./compaction.js";
+import { executeCalls, type InputEvent } from "./execute-calls.js";
 import { lastMessageText, toInputItem } from "./history.js";
 import { guardedProvider, type ResilienceOptions } from "./resilience.js";
-import { type FunctionCallOutput, type RunToolOptions, runTool } from "./run-tool.js";
+import type { FunctionCallOutput, RunToolOptions } from "./run-tool.js";
 import type { Session } from "./session.js";
 import type { SkillCatalog } from "./skills/catalog.js";
 import type { ToolRegistry } from "./tools.js";
@@ -31,6 +32,7 @@ export type AgentResult =
   | { status: "max_steps"; items: InputItem[]; steps: number };
 
 export type HarnessEvent =
+  | InputEvent
   | { type: "model_event"; step: number; event: StreamEvent }
   | { type: "tool_start"; step: number; call: FunctionCallItem }
   | { type: "tool_end"; step: number; call: FunctionCallItem; output: FunctionCallOutput }
@@ -135,7 +137,7 @@ async function* runSteps(
     // 5. Run every call concurrently; report and append outputs in call order.
     meter.reserve(calls, tools);
     for (const call of calls) yield { type: "tool_start", step, call };
-    const outputs = await Promise.all(calls.map((call) => runTool(tools, call, toolOptions)));
+    const outputs = yield* executeCalls(step, calls, tools, toolOptions);
     for (const [index, call] of calls.entries()) {
       const toolOutput = outputs[index] as FunctionCallOutput;
       yield { type: "tool_end", step, call, output: toolOutput };
