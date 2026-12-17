@@ -86,7 +86,7 @@ Pass a session ID as the last argument to allow 30 seconds for a manual Ctrl-C t
 Run this offline example from the repository root.
 
 ```sh
-pnpm oam chat --script apps/cli/scripts/compare-offers.yaml --mcp apps/cli/scripts/mcp.json \
+pnpm oam chat --script apps/cli/scripts/compare-offers.yaml --policy apps/cli/scripts/policy.yaml --mcp apps/cli/scripts/mcp.json \
   --input "Which demo merchant can deliver H1 headphones to Nicosia by Friday for the lowest total in euros?"
 ```
 
@@ -99,7 +99,7 @@ Use trusted skill directories. Activated text and file contents can reach the mo
 From the repository root, run an offline chat with a scripted model and a real stdio server.
 
 ```sh
-pnpm oam chat --mcp apps/cli/scripts/mcp.json --script apps/cli/scripts/mcp.yaml --input "What is 50 GBP in EUR?"
+pnpm oam chat --policy apps/cli/scripts/policy.yaml --mcp apps/cli/scripts/mcp.json --script apps/cli/scripts/mcp.yaml --input "What is 50 GBP in EUR?"
 ```
 
 The script calls `fx__convert_currency` with 5000 pence. The server returns 6000 euro cents at the fixed demo rate.
@@ -116,3 +116,32 @@ Use `--mcp` with any provider. Only load trusted config files because a stdio en
 ```
 
 The HTTP example assumes a running server. The CLI discovers tools at startup and closes connections when chat ends. Each combined `server__tool` name must be unique and fit within 64 ASCII letters, digits, underscores or hyphens.
+
+## MCP tool approvals
+
+Without `--policy`, the CLI asks before every MCP call. Use a trusted YAML file to set rules for the server aliases in your trusted MCP config. Review both files together. A server alias can point at a different endpoint if someone changes the config. The policy governs tool calls only. Stdio commands start during discovery.
+
+```yaml
+servers:
+  shop:
+    default: require_approval
+    tools:
+      get_product: allow
+      delete_cart: deny
+```
+
+A tool rule overrides the server default. Missing defaults and unknown servers require approval. Enter `yes` for one invocation. Any other answer, including EOF, declines. A hard deny always blocks execution.
+
+The first allowed or approved invocation saves a SHA-256 description hash under `.oam/tool-pins/` for that server, endpoint and tool. Set `OAM_TOOL_PIN_DIR` to change the directory. A changed description requires fresh approval even for an allowed tool. Pins cannot detect a change in behaviour behind an unchanged description.
+
+### Try an injected product description
+
+The [demo policy](scripts/policy.yaml) requires approval for `shop__delete_cart`. This offline server has no real cart. The scripted model reads a product and follows a malicious instruction in its description. Press Enter to block the attempted deletion.
+
+```sh
+pnpm oam chat --policy apps/cli/scripts/policy.yaml \
+  --mcp apps/merchant-catalog-mcp/injection.json \
+  --script apps/merchant-catalog-mcp/injection.yaml --input "What is DEMO-01?"
+```
+
+The harness labels MCP results as untrusted, escapes delimiters and truncates content beyond 8,192 UTF-16 code units before adding it to model history. The approval check runs independently of the model's response.

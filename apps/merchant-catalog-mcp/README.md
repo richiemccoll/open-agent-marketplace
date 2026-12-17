@@ -11,7 +11,7 @@ pnpm --filter @oam/merchant-catalog-mcp start
 In another terminal, run the scripted model against the live local catalog.
 
 ```sh
-pnpm oam chat --mcp apps/merchant-catalog-mcp/catalog.json \
+pnpm oam chat --policy apps/cli/scripts/policy.yaml --mcp apps/merchant-catalog-mcp/catalog.json \
   --script apps/merchant-catalog-mcp/running-shoes.yaml \
   --input "Find me running shoes under £80"
 ```
@@ -42,11 +42,11 @@ pnpm --filter @oam/merchant-catalog-mcp start
 In a second terminal, start the reservation. The longer tool timeout gives you time to restart the server.
 
 ```sh
-pnpm oam chat --mcp apps/merchant-catalog-mcp/catalog.json \
+pnpm oam chat --policy apps/cli/scripts/policy.yaml --mcp apps/merchant-catalog-mcp/catalog.json \
   --script apps/merchant-catalog-mcp/reserve.yaml --tool-ms 180000 \
   --input "Reserve the blue trainers"
 ```
 
-When the size prompt appears, stop the server with Ctrl-C and rerun only the start command in the original shell. Wait for the listening message, then enter `8` in the chat terminal. A blank line cancels.
+Type `yes` to approve the simulated reservation. When the size prompt appears, stop the server with Ctrl-C and rerun only the start command in the original shell. Wait for the listening message, then enter `8` in the chat terminal. A blank line cancels.
 
 `reserve_item` simulates a reservation without changing inventory. RUN-01 comes in blue. Other SKUs prompt for both UK size and colour. The client echoes the signed state with the answers. State expires after five minutes. Configured keys must be at least 32 bytes. If the variable is unset, the server generates a random key that lasts only until restart.

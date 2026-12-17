@@ -8,6 +8,7 @@ import type { FunctionCallOutput, RunToolOptions } from "./run-tool.js";
 import type { Session } from "./session.js";
 import type { SkillCatalog } from "./skills/catalog.js";
 import type { ToolRegistry } from "./tools.js";
+import { untrustedBlock } from "./untrusted.js";
 
 export interface RunAgentOptions extends ResilienceOptions {
   budget?: Budget;
@@ -140,8 +141,12 @@ async function* runSteps(
     const outputs = yield* executeCalls(step, calls, tools, toolOptions);
     for (const [index, call] of calls.entries()) {
       const toolOutput = outputs[index] as FunctionCallOutput;
+      history.push(
+        tools.get(call.name)?.untrustedOutput
+          ? { ...toolOutput, output: untrustedBlock(call.name, String(toolOutput.output)) }
+          : toolOutput,
+      );
       yield { type: "tool_end", step, call, output: toolOutput };
-      history.push(toolOutput);
     }
     signal?.throwIfAborted();
     await checkpoint();

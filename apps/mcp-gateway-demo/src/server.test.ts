@@ -3,10 +3,11 @@ import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { createServer, request } from "node:http";
 import { createInterface } from "node:readline";
-import { connectMcp } from "@oam/mcp-client-adapter";
+import { connectMcp, createPolicy } from "@oam/mcp-client-adapter";
 import { beforeAll, expect, it, vi } from "vitest";
 import { buildGateway } from "./server.js";
 
+const testPolicy = createPolicy({ servers: { shop: { default: "allow" } } });
 const key = randomBytes(32).toString("hex");
 const headers = {
   "content-type": "application/json",
@@ -78,8 +79,8 @@ it("alternates calls, caches discovery and resumes a reservation after losing a 
   const url = new URL("/mcp", await gateway.listen({ host: "127.0.0.1", port: 0 }));
   try {
     await using mcp = await connectMcp([{ name: "shop", url }]);
-    const tools = await mcp.listTools();
-    await mcp.listTools();
+    const tools = await mcp.listTools(testPolicy);
+    await mcp.listTools(testPolicy);
     expect(routes).toEqual([
       ["server/discover", first.port],
       ["tools/list", second.port],
@@ -138,12 +139,12 @@ it("refreshes the catalog list only after its advertised TTL", async () => {
   const clock = vi.spyOn(Date, "now").mockReturnValue(now);
   try {
     await using mcp = await connectMcp([{ name: "shop", url }]);
-    await mcp.listTools();
+    await mcp.listTools(testPolicy);
     clock.mockReturnValue(now + 59_999);
-    await mcp.listTools();
+    await mcp.listTools(testPolicy);
     expect(lists).toBe(1);
     clock.mockReturnValue(now + 60_001);
-    await mcp.listTools();
+    await mcp.listTools(testPolicy);
     expect(lists).toBe(2);
   } finally {
     clock.mockRestore();

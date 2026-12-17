@@ -2,6 +2,7 @@ import type { FunctionToolParam } from "@oam/model";
 import { type ArgumentValidator, compileArgumentValidator } from "./validation.js";
 
 export interface UserInput {
+  kind?: "approval";
   message: string;
   field: string;
   choices: readonly string[];
@@ -16,6 +17,8 @@ export interface ToolContext {
 }
 
 export interface Tool {
+  /** Delimit and bound external results before they enter the conversation. */
+  untrustedOutput?: boolean;
   /** [SPEC] Must match ^[a-zA-Z0-9_-]{1,64}$. */
   name: string;
   description: string;
