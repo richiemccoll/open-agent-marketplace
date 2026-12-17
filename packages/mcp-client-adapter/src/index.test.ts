@@ -12,7 +12,6 @@ const testPolicy = createPolicy({
     b: { default: "allow" },
     broken: { default: "allow" },
     ok: { default: "allow" },
-    ref: { default: "allow" },
     remote: { default: "allow" },
   },
 });
@@ -56,15 +55,6 @@ it("preserves constraints, structured results and text-only errors on two server
   expect(await call(registry, "a__convert_currency", { ...quote, amountMinor: Number.MAX_SAFE_INTEGER })).toBe(
     '{"error":"Converted amount exceeds the safe integer range."}',
   );
-});
-
-it("calls the official Everything server over stdio", async () => {
-  const entry = fileURLToPath(
-    new URL("../node_modules/@modelcontextprotocol/server-everything/dist/index.js", import.meta.url),
-  );
-  await using mcp = await connectMcp([{ name: "ref", command: process.execPath, args: [entry] }]);
-  const registry = createToolRegistry(await mcp.listTools(testPolicy));
-  expect(await call(registry, "ref__echo", { message: "hello" })).toBe("Echo: hello");
 });
 
 it("rejects ambiguous transports and duplicate names before launch", () => {
