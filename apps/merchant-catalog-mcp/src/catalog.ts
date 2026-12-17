@@ -13,9 +13,17 @@ function success<T extends Record<string, unknown>>(value: T) {
 }
 
 export function createCatalog(products: Products, codec: ReturnType<typeof reservationCodec>) {
+  const listHint = { ttlMs: 60_000, cacheScope: "public" } as const;
   const server = new McpServer(
     { name: "merchant-catalog", version: "0.0.0" },
-    { requestState: { verify: codec.verify } },
+    {
+      requestState: { verify: codec.verify },
+      cacheHints: {
+        "tools/list": listHint,
+        "resources/list": listHint,
+        "resources/templates/list": listHint,
+      },
+    },
   );
   registerReservation(server, codec, products);
   server.registerTool(

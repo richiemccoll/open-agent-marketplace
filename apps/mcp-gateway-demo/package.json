@@ -1,0 +1,16 @@
+{
+  "name": "@oam/mcp-gateway-demo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsc --build && node dist/server.js",
+    "test": "cd ../.. && vitest run apps/mcp-gateway-demo/"
+  },
+  "dependencies": {
+    "fastify": "^5.12.8"
+  },
+  "devDependencies": {
+    "@oam/mcp-client-adapter": "workspace:*"
+  }
+}

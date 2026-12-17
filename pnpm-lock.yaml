@@ -36,6 +36,16 @@ importers:
         specifier: workspace:*
         version: link:../../packages/model
 
+  apps/mcp-gateway-demo:
+    dependencies:
+      fastify:
+        specifier: ^5.12.8
+        version: 5.12.8
+    devDependencies:
+      '@oam/mcp-client-adapter':
+        specifier: workspace:*
+        version: link:../../packages/mcp-client-adapter
+
   apps/mcp-raw-demo: {}
 
   apps/merchant-catalog-mcp:

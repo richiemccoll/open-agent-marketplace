@@ -5,6 +5,9 @@
       "path": "apps/cli"
     },
     {
+      "path": "apps/mcp-gateway-demo"
+    },
+    {
       "path": "apps/mcp-raw-demo"
     },
     {
